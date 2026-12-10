@@ -728,7 +728,7 @@ public class FeatureActivity extends Activity {
         try {
             Intent restore = new Intent(this,FloatingPanelService.class);
             restore.setAction(FloatingPanelService.ACTION_SHOW_EDGE);
-            if(Build.VERSION.SDK_INT>=26) startForegroundService(restore); else startService(restore);
+            startService(restore);
         } catch(Exception ignored) {}
         super.onDestroy();
     }

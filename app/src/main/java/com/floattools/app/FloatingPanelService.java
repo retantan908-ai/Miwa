@@ -326,7 +326,7 @@ public class FloatingPanelService extends Service {
             return;
         }
         if ("Settings".equals(name)) {
-            showAiPanel();
+            showSettingsPanel();
             return;
         }
         showEdgeHandle();
@@ -428,6 +428,52 @@ public class FloatingPanelService extends Service {
         ResizeGrip grip = new ResizeGrip();
         root.addView(grip,new LinearLayout.LayoutParams(dp(46),dp(30)));
         grip.setOnTouchListener(this::resizePanel);
+    }
+
+    private void showSettingsPanel() {
+        setFocusable(true);
+        root.removeAllViews();
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = text("‹",30,Color.WHITE,false);
+        back.setGravity(Gravity.CENTER);
+        head.addView(back,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        TextView title = text("Pengaturan",17,Color.WHITE,true);
+        head.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
+        TextView close = text("×",25,Color.WHITE,false);
+        close.setGravity(Gravity.CENTER);
+        head.addView(close,new LinearLayout.LayoutParams(dp(32),dp(44)));
+        root.addView(head);
+
+        TextView note = text("Atur izin FloatTools dan koneksi AI dari panel ini.",13,0xFFBAC5D4,false);
+        note.setPadding(dp(6),dp(8),dp(6),dp(12));
+        root.addView(note);
+
+        Button ai = button("Pengaturan AI / API");
+        root.addView(ai,new LinearLayout.LayoutParams(-1,dp(48)));
+        ai.setOnClickListener(v -> showAiPanel());
+
+        Button overlay = button("Izin tampil di atas aplikasi");
+        root.addView(overlay,new LinearLayout.LayoutParams(-1,dp(48)));
+        overlay.setOnClickListener(v -> {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:"+getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        });
+
+        Button privacy = button("Informasi izin dan privasi");
+        root.addView(privacy,new LinearLayout.LayoutParams(-1,dp(48)));
+        privacy.setOnClickListener(v -> Toast.makeText(this,
+            "API key disimpan lokal. Layar hanya dikirim ke penyedia AI saat kamu mengirim pertanyaan dengan tangkapan layar aktif.",
+            Toast.LENGTH_LONG).show());
+
+        ResizeGrip grip = new ResizeGrip();
+        root.addView(grip,new LinearLayout.LayoutParams(dp(46),dp(30)));
+        grip.setOnTouchListener(this::resizePanel);
+        back.setOnClickListener(v -> showMenuPanel());
+        close.setOnClickListener(v -> showEdgeHandle());
     }
 
     private void saveAiSettings(SharedPreferences prefs, EditText key, EditText endpoint, EditText model) {
