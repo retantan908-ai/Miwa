@@ -37,8 +37,8 @@ jobs:
           test -f build.gradle
           test -f app/build.gradle
           test -f app/src/main/AndroidManifest.xml
-          test -f app/src/sideload/java/com/floattools/app/FloatToolsAccessibilityService.java
-          test -f app/src/full/java/com/floattools/app/FloatToolsAccessibilityService.java
+          test -f app/src/sideload/java/com/floattools/app/AssistiveActions.java
+          test -f app/src/full/java/com/floattools/app/AssistiveActions.java
 
       - name: Build sideload and full debug variants
         run: gradle --no-daemon assembleSideloadDebug assembleFullDebug
