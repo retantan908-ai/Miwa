@@ -654,17 +654,6 @@ public class FeatureActivity extends Activity {
         add(btn("Hentikan berbagi layar",()->stopService(new Intent(this,ScreenCaptureService.class))));
     }
 
-    private void buildScreenshot() {
-        add(label("Tangkapan layar menggunakan izin berbagi layar Android.",16));
-        add(btn("Mulai berbagi layar",this::requestScreenShare));
-        add(btn("Ambil dan simpan screenshot",()->{
-            Bitmap b=ScreenCaptureService.latestBitmap;
-            if(b==null){requestScreenShare();return;}
-            saveImage(b,"FloatTools_Screenshot");
-        }));
-        add(btn("Hentikan berbagi layar",()->stopService(new Intent(this,ScreenCaptureService.class))));
-    }
-
     private void buildDraw() {
         add(label("Menggambar di atas aplikasi",16));
         add(label("Mode gambar menangkap sentuhan saat menggambar. Pada toolbar, pilih Sentuh agar sentuhan bisa diteruskan ke aplikasi di bawahnya.",13));
