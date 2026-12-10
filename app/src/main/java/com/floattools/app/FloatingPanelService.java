@@ -226,15 +226,15 @@ public class FloatingPanelService extends Service {
                 main.post(() -> answer.setText(output));
             }).start();
         });
-        back.setOnClickListener(v -> { setFocusable(false); showPanel(); });
+        back.setOnClickListener(v -> reopenMainPanel());
         minimize.setOnClickListener(v -> { setFocusable(false); params.height=dp(62); root.removeAllViews();
             TextView reopen=text("FloatTools   +",16,Color.WHITE,true); reopen.setGravity(Gravity.CENTER);
             root.addView(reopen,new LinearLayout.LayoutParams(-1,dp(44)));
-            reopen.setOnClickListener(w -> showPanel()); });
+            reopen.setOnClickListener(w -> reopenMainPanel()); });
         params.height=dp(560); wm.updateViewLayout(panel,params);
     }
 
-    private String askApi(String apiKey,String endpoint,String model,String question) {
+    private void reopenMainPanel() {\n        try { setFocusable(false); } catch(Exception ignored) {}\n        if(panel!=null){ try { wm.removeView(panel); } catch(Exception ignored) {} panel=null; }\n        showPanel();\n    }\n\n    private String askApi(String apiKey,String endpoint,String model,String question) {
         HttpURLConnection conn=null;
         try {
             URL url=new URL(endpoint);
