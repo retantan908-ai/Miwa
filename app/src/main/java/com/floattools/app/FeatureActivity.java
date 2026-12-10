@@ -124,18 +124,111 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildShell() {
-        ScrollView scroll=new ScrollView(this);
-        page=new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(14),dp(12),dp(14),dp(24)); page.setBackgroundColor(0xFF111722);
-        scroll.addView(page); setContentView(scroll);
-        LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label("FloatTools  /  "+feature,18); title.setTypeface(null,1);
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(Color.TRANSPARENT);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(14),dp(12),dp(14),dp(24));
+
+        android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
+        panelBg.setColor(0xFF111722);
+        float radius = dp(26);
+        panelBg.setCornerRadii(new float[]{radius,radius,0,0,0,0,radius,radius});
+        panelBg.setStroke(dp(1),0x556F829B);
+        page.setBackground(panelBg);
+
+        scroll.addView(page);
+        outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        ResizeGrip grip = new ResizeGrip();
+        outer.addView(grip,new LinearLayout.LayoutParams(dp(46),dp(34)));
+        grip.setOnTouchListener((v,event)->resizeFeatureWindow(event));
+
+        setContentView(outer);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = label("FloatTools  /  "+feature,17);
+        title.setTypeface(null,1);
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        Button close=btn("Tutup",this::finish); header.addView(close);
+        Button close = btn("Tutup",this::finish);
+        header.addView(close);
         add(header);
-        status=label("Siap",12); status.setTextColor(0xFF9BAAC0); add(status);
-        View line=new View(this); line.setBackgroundColor(0xFF364152);
-        add(line); addGap();
+
+        status = label("Siap",12);
+        status.setTextColor(0xFF9BAAC0);
+        add(status);
+        View line = new View(this);
+        line.setBackgroundColor(0xFF364152);
+        add(line);
+        addGap();
+
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int maxWidth = Math.max(dp(250),dm.widthPixels-dp(12));
+        int windowWidth = Math.min(dp(360),maxWidth);
+        int windowHeight = Math.min(dp(660),dm.heightPixels-dp(28));
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        getWindow().setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        getWindow().setDimAmount(0f);
+        getWindow().setLayout(windowWidth,windowHeight);
+    }
+
+    private boolean resizeFeatureWindow(MotionEvent event) {
+        android.view.Window window = getWindow();
+        android.view.WindowManager.LayoutParams lp = window.getAttributes();
+        switch(event.getAction()) {
+            case MotionEvent.ACTION_DOWN:
+                resizeDownX = event.getRawX();
+                resizeDownY = event.getRawY();
+                resizeStartW = lp.width;
+                resizeStartH = lp.height;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                int minW = dp(250);
+                int minH = dp(360);
+                lp.width = Math.max(minW,Math.min(dm.widthPixels-dp(12),resizeStartW+(int)(resizeDownX-event.getRawX())));
+                lp.height = Math.max(minH,Math.min(dm.heightPixels-dp(24),resizeStartH+(int)(event.getRawY()-resizeDownY)));
+                window.setAttributes(lp);
+                return true;
+            case MotionEvent.ACTION_UP:
+                return true;
+        }
+        return false;
+    }
+
+    private float resizeDownX, resizeDownY;
+    private int resizeStartW, resizeStartH;
+
+    private final class ResizeGrip extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(3);
+        ResizeGrip() {
+            super(FeatureActivity.this);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xFF263243);
+            bg.setCornerRadius(dp(12));
+            bg.setStroke(dp(1),0x557B8BA2);
+            setBackground(bg);
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            paint.setColor(0xFFD3DDEA);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.8f));
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            for(int i=0;i<3;i++) {
+                float off=dp(i*5);
+                android.graphics.RectF r=new android.graphics.RectF(getWidth()-dp(28)+off,getHeight()-dp(24),getWidth()-dp(6),getHeight()-dp(2)+off);
+                canvas.drawArc(r,180,90,false,paint);
+            }
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+        }
     }
 
     private void requestScreenShare() {
@@ -632,6 +725,11 @@ public class FeatureActivity extends Activity {
         if(clockTicker!=null)handler.removeCallbacks(clockTicker);
         if(worldTicker!=null)handler.removeCallbacks(worldTicker);
         if(player!=null){try{player.release();}catch(Exception ignored){}player=null;} playerReady=false;
+        try {
+            Intent restore = new Intent(this,FloatingPanelService.class);
+            restore.setAction(FloatingPanelService.ACTION_SHOW_EDGE);
+            if(Build.VERSION.SDK_INT>=26) startForegroundService(restore); else startService(restore);
+        } catch(Exception ignored) {}
         super.onDestroy();
     }
 }
