@@ -1,0 +1,3 @@
+<resources>
+    <string name="accessibility_description">FloatTools uses Accessibility only to run Back, Home, Recent Apps, system-panel, and auto-click actions after the user enables the service and chooses an action. The service does not retrieve app window content or on-screen text.</string>
+</resources>

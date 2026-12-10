@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">FloatTools</string>
-    <string name="accessibility_description">FloatTools menggunakan Accessibility hanya untuk menjalankan tombol Back, Home, Recent Apps, panel sistem, dan auto-clicker setelah pengguna mengaktifkan layanan dan memilih tindakan. Layanan ini tidak mengambil isi jendela atau teks aplikasi.</string>
 </resources>

@@ -1,11 +1,8 @@
 package com.floattools.app;
 
-/**
- * Sideload build stub. Accessibility is intentionally not declared or
- * registered in this distribution variant.
- */
-public final class FloatToolsAccessibilityService {
-    private FloatToolsAccessibilityService() {}
+/** No-accessibility implementation for the direct-install build. */
+public final class AssistiveActions {
+    private AssistiveActions() {}
     public static boolean isEnabled() { return false; }
     public static boolean globalAction(int action) { return false; }
     public static boolean startAutoClick(int x, int y, int intervalMs) { return false; }

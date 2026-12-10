@@ -371,14 +371,14 @@ public class FeatureActivity extends Activity {
         if (getResources().getBoolean(R.bool.has_accessibility_service)) {
             add(label("Accessibility hanya dipakai saat kamu menekan tombol navigasi atau memulai auto-clicker. FloatTools tidak membaca isi jendela aplikasi.",13));
             add(btn("Aktifkan izin aksesibilitas",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-            add(btn("Kembali",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))message("Aktifkan aksesibilitas FloatTools dulu.");}));
-            add(btn("Beranda",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))message("Aktifkan aksesibilitas FloatTools dulu.");}));
-            add(btn("Aplikasi terbaru",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            add(btn("Kembali",()->{if(!AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            add(btn("Beranda",()->{if(!AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            add(btn("Aplikasi terbaru",()->{if(!AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS))message("Aktifkan aksesibilitas FloatTools dulu.");}));
             if(Build.VERSION.SDK_INT>=24)add(btn("Layar terpisah",()->{
-                if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN))message("Fitur split screen tidak tersedia pada perangkat ini.");
+                if(!AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN))message("Fitur split screen tidak tersedia pada perangkat ini.");
             }));
-            add(btn("Panel notifikasi",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)));
-            add(btn("Panel pengaturan cepat",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)));
+            add(btn("Panel notifikasi",()->AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)));
+            add(btn("Panel pengaturan cepat",()->AssistiveActions.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)));
         } else {
             add(label("Navigasi Back/Home, panel sistem, dan auto-clicker dinonaktifkan pada APK instalasi langsung. Fitur ini memerlukan Accessibility Service dan tersedia pada varian lengkap.",13));
         }
@@ -418,11 +418,11 @@ public class FeatureActivity extends Activity {
         add(btn("Mulai auto click",()->{
             try {
                 int px=Integer.parseInt(x.getText().toString()),py=Integer.parseInt(y.getText().toString()),ms=Integer.parseInt(delay.getText().toString());
-                if(!FloatToolsAccessibilityService.startAutoClick(px,py,ms))message("Aktifkan FloatTools Accessibility Service dulu.");
+                if(!AssistiveActions.startAutoClick(px,py,ms))message("Aktifkan FloatTools Accessibility Service dulu.");
                 else message("Auto click aktif. Kembali ke sini untuk menghentikan.");
             }catch(Exception e){message("Isi koordinat X, Y, dan jeda dengan angka.");}
         }));
-        add(btn("Hentikan auto click",FloatToolsAccessibilityService::stopAutoClicker));
+        add(btn("Hentikan auto click",AssistiveActions::stopAutoClicker));
     }
 
     private void buildClock() {
