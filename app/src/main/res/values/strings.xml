@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FloatTools</string>
+    <string name="accessibility_description">Memungkinkan tombol bantu, navigasi, dan auto clicker FloatTools bekerja setelah diaktifkan oleh pengguna.</string>
+</resources>
