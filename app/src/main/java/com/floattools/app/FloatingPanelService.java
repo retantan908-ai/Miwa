@@ -2,20 +2,34 @@ package com.floattools.app;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class FloatingPanelService extends Service {
     private WindowManager wm;
@@ -23,6 +37,10 @@ public class FloatingPanelService extends Service {
     private WindowManager.LayoutParams params;
     private float downX, downY;
     private int startX, startY;
+    private LinearLayout root;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final String PREFS = "floattools_local";
+    private int panelHeight = 545;
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -34,23 +52,38 @@ public class FloatingPanelService extends Service {
 
     private GradientDrawable shape(int color, int radius, int stroke) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radius));
+        d.setColor(color); d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return t;
     }
 
+    private EditText edit(String hint, boolean secret) {
+        EditText e = new EditText(this);
+        e.setSingleLine(false); e.setTextSize(14); e.setTextColor(Color.WHITE); e.setHintTextColor(0xFF9BA4B5);
+        e.setHint(hint); e.setPadding(dp(12), dp(8), dp(12), dp(8));
+        e.setBackground(shape(0xFF252C3A, 12, 0xFF414B5D));
+        if (secret) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        return e;
+    }
+
+    private Button button(String label) {
+        Button b = new Button(this); b.setText(label); b.setTextSize(12); return b;
+    }
+
+    private void setFocusable(boolean focusable) {
+        params.flags = focusable ? WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        wm.updateViewLayout(panel, params);
+    }
+
     private void showPanel() {
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(10), dp(8), dp(10), dp(10));
         root.setBackground(shape(0xE91A1D25, 25, 0x66FFFFFF));
@@ -58,34 +91,22 @@ public class FloatingPanelService extends Service {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(5), dp(3), dp(3), dp(9));
-
-        TextView back = text("‹", 30, Color.WHITE, false);
-        back.setGravity(Gravity.CENTER);
+        TextView back = text("‹", 30, Color.WHITE, false); back.setGravity(Gravity.CENTER);
         header.addView(back, new LinearLayout.LayoutParams(dp(34), dp(36)));
-
         TextView title = text("FloatTools  ⋮", 15, Color.WHITE, true);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setPadding(dp(7), 0, 0, 0);
+        title.setGravity(Gravity.CENTER_VERTICAL); title.setPadding(dp(7), 0, 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, dp(36), 1));
-
-        TextView collapse = text("−", 25, 0xFFE5E7EB, false);
-        collapse.setGravity(Gravity.CENTER);
+        TextView collapse = text("−", 25, 0xFFE5E7EB, false); collapse.setGravity(Gravity.CENTER);
         header.addView(collapse, new LinearLayout.LayoutParams(dp(34), dp(36)));
-
-        TextView close = text("×", 24, 0xFFE5E7EB, false);
-        close.setGravity(Gravity.CENTER);
+        TextView close = text("×", 24, 0xFFE5E7EB, false); close.setGravity(Gravity.CENTER);
         header.addView(close, new LinearLayout.LayoutParams(dp(30), dp(36)));
-
         root.addView(header);
-        View line = new View(this);
-        line.setBackgroundColor(0x55FFFFFF);
+        View line = new View(this); line.setBackgroundColor(0x55FFFFFF);
         root.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
 
         ScrollView scroll = new ScrollView(this);
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(0, dp(9), 0, 0);
-        scroll.addView(grid);
+        LinearLayout grid = new LinearLayout(this); grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(0, dp(9), 0, 0); scroll.addView(grid);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(490)));
 
         String[][] tools = {
@@ -98,25 +119,20 @@ public class FloatingPanelService extends Service {
             {"🔲","QR Scanner"}, {"📄","Document Scan"}, {"⚙️","Settings"}
         };
         for (int i = 0; i < tools.length; i += 3) {
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.TOP);
+            LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.TOP);
             for (int j = i; j < Math.min(i + 3, tools.length); j++) {
                 final String name = tools[j][1];
-                LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER);
-                cell.setPadding(dp(3), dp(3), dp(3), dp(8));
-
-                TextView icon = text(tools[j][0], 27, Color.WHITE, false);
-                icon.setGravity(Gravity.CENTER);
+                LinearLayout cell = new LinearLayout(this); cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER); cell.setPadding(dp(3), dp(3), dp(3), dp(8));
+                TextView icon = text(tools[j][0], 27, Color.WHITE, false); icon.setGravity(Gravity.CENTER);
                 icon.setBackground(shape(0xFF50535C, 17, 0));
                 cell.addView(icon, new LinearLayout.LayoutParams(dp(58), dp(58)));
-
-                TextView label = text(name, 11, Color.WHITE, true);
-                label.setGravity(Gravity.CENTER);
-                label.setPadding(0, dp(5), 0, 0);
-                cell.addView(label);
-                cell.setOnClickListener(v -> Toast.makeText(this, name + " sedang disiapkan", Toast.LENGTH_SHORT).show());
+                TextView label = text(name, 11, Color.WHITE, true); label.setGravity(Gravity.CENTER);
+                label.setPadding(0, dp(5), 0, 0); cell.addView(label);
+                cell.setOnClickListener(v -> {
+                    if ("Ask AI".equals(name)) showAiPanel();
+                    else Toast.makeText(this, name + " belum diaktifkan pada build ini", Toast.LENGTH_SHORT).show();
+                });
                 row.addView(cell, new LinearLayout.LayoutParams(0, dp(101), 1));
             }
             grid.addView(row);
@@ -124,56 +140,126 @@ public class FloatingPanelService extends Service {
 
         collapse.setOnClickListener(v -> {
             boolean show = scroll.getVisibility() != View.VISIBLE;
-            scroll.setVisibility(show ? View.VISIBLE : View.GONE);
-            collapse.setText(show ? "−" : "+");
-            params.height = show ? dp(545) : dp(62);
-            wm.updateViewLayout(panel, params);
+            scroll.setVisibility(show ? View.VISIBLE : View.GONE); collapse.setText(show ? "−" : "+");
+            params.height = dp(show ? 545 : 62); wm.updateViewLayout(panel, params);
         });
         close.setOnClickListener(v -> stopSelf());
         back.setOnClickListener(v -> stopSelf());
-
-        title.setOnTouchListener((v, event) -> {
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = event.getRawX(); downY = event.getRawY();
-                    startX = params.x; startY = params.y;
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    params.x = startX + (int)(event.getRawX() - downX);
-                    params.y = startY + (int)(event.getRawY() - downY);
-                    try { wm.updateViewLayout(panel, params); } catch (Exception ignored) {}
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    return true;
-            }
-            return false;
-        });
-
+        title.setOnTouchListener((v, event) -> drag(event));
         panel = root;
-        int type = Build.VERSION.SDK_INT >= 26
-            ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            : WindowManager.LayoutParams.TYPE_PHONE;
+        int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
         params = new WindowManager.LayoutParams(dp(300), dp(545), type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.x = dp(16);
-        params.y = dp(100);
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.LEFT; params.x = dp(16); params.y = dp(100);
         wm.addView(panel, params);
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (panel == null) showPanel();
-        return START_STICKY;
-    }
-
-    @Override public void onDestroy() {
-        if (panel != null) {
-            try { wm.removeView(panel); } catch (Exception ignored) {}
-            panel = null;
+    private boolean drag(MotionEvent event) {
+        switch (event.getAction()) {
+            case MotionEvent.ACTION_DOWN: downX=event.getRawX(); downY=event.getRawY(); startX=params.x; startY=params.y; return true;
+            case MotionEvent.ACTION_MOVE:
+                params.x=startX+(int)(event.getRawX()-downX); params.y=startY+(int)(event.getRawY()-downY);
+                try { wm.updateViewLayout(panel,params); } catch(Exception ignored) {} return true;
+            case MotionEvent.ACTION_UP: return true;
         }
-        super.onDestroy();
+        return false;
     }
 
-    @Override public IBinder onBind(Intent intent) { return null; }
+    private void showAiPanel() {
+        setFocusable(true);
+        root.removeAllViews();
+        LinearLayout head = new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = text("‹", 28, Color.WHITE, false); back.setPadding(dp(8),0,dp(14),0);
+        TextView title = text("Ask AI · Groq", 17, Color.WHITE, true);
+        head.addView(back); head.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
+        TextView minimize = text("−", 24, Color.WHITE, false); head.addView(minimize);
+        root.addView(head);
+        TextView hint = text("Masukkan API key Groq saat pertama kali. Key disimpan lokal di perangkat, bukan di GitHub.", 12, 0xFFB8C2D3, false);
+        hint.setPadding(dp(5),dp(5),dp(5),dp(8)); root.addView(hint);
+
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        EditText key=edit("Groq API key (gsk_...)",true);
+        key.setText(prefs.getString("api_key","")); root.addView(key,new LinearLayout.LayoutParams(-1,dp(48)));
+        EditText endpoint=edit("API URL",false);
+        endpoint.setText(prefs.getString("endpoint","https://api.groq.com/openai/v1/chat/completions"));
+        root.addView(endpoint,new LinearLayout.LayoutParams(-1,dp(48)));
+        EditText model=edit("Model AI",false);
+        model.setText(prefs.getString("model","llama-3.3-70b-versatile"));
+        root.addView(model,new LinearLayout.LayoutParams(-1,dp(48)));
+
+        LinearLayout actions=new LinearLayout(this);
+        Button save=button("Simpan API"); Button change=button("Ganti AI / API");
+        actions.addView(save,new LinearLayout.LayoutParams(0,dp(48),1));
+        actions.addView(change,new LinearLayout.LayoutParams(0,dp(48),1));
+        root.addView(actions);
+
+        EditText prompt=edit("Tulis pertanyaan untuk AI...",false);
+        prompt.setMinLines(2); prompt.setGravity(Gravity.TOP); root.addView(prompt,new LinearLayout.LayoutParams(-1,dp(86)));
+        Button send=button("Kirim ke AI"); root.addView(send,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView answer=text("Jawaban AI akan muncul di sini.",13,Color.WHITE,false);
+        answer.setPadding(dp(10),dp(10),dp(10),dp(10)); answer.setBackground(shape(0xFF252C3A,12,0));
+        ScrollView resultScroll=new ScrollView(this); resultScroll.addView(answer);
+        root.addView(resultScroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        save.setOnClickListener(v -> {
+            prefs.edit().putString("api_key",key.getText().toString().trim())
+                .putString("endpoint",endpoint.getText().toString().trim())
+                .putString("model",model.getText().toString().trim()).apply();
+            Toast.makeText(this,"Pengaturan AI disimpan di perangkat",Toast.LENGTH_SHORT).show();
+        });
+        change.setOnClickListener(v -> {
+            prefs.edit().putString("api_key",key.getText().toString().trim())
+                .putString("endpoint",endpoint.getText().toString().trim())
+                .putString("model",model.getText().toString().trim()).apply();
+            Toast.makeText(this,"Provider, endpoint, dan model dapat diganti di kolom atas",Toast.LENGTH_SHORT).show();
+        });
+        send.setOnClickListener(v -> {
+            String api=key.getText().toString().trim(), url=endpoint.getText().toString().trim();
+            String mdl=model.getText().toString().trim(), question=prompt.getText().toString().trim();
+            if(api.isEmpty()){answer.setText("Masukkan API key Groq terlebih dahulu.");return;}
+            if(question.isEmpty()){answer.setText("Tulis pertanyaan terlebih dahulu.");return;}
+            if(url.isEmpty()||mdl.isEmpty()){answer.setText("Isi API URL dan model.");return;}
+            prefs.edit().putString("api_key",api).putString("endpoint",url).putString("model",mdl).apply();
+            answer.setText("Menghubungkan ke AI...");
+            new Thread(() -> {
+                String output=askApi(api,url,mdl,question);
+                main.post(() -> answer.setText(output));
+            }).start();
+        });
+        back.setOnClickListener(v -> { setFocusable(false); showPanel(); });
+        minimize.setOnClickListener(v -> { setFocusable(false); params.height=dp(62); root.removeAllViews();
+            TextView reopen=text("FloatTools   +",16,Color.WHITE,true); reopen.setGravity(Gravity.CENTER);
+            root.addView(reopen,new LinearLayout.LayoutParams(-1,dp(44)));
+            reopen.setOnClickListener(w -> showPanel()); });
+        params.height=dp(560); wm.updateViewLayout(panel,params);
+    }
+
+    private String askApi(String apiKey,String endpoint,String model,String question) {
+        HttpURLConnection conn=null;
+        try {
+            URL url=new URL(endpoint);
+            conn=(HttpURLConnection)url.openConnection();
+            conn.setRequestMethod("POST"); conn.setConnectTimeout(20000); conn.setReadTimeout(60000);
+            conn.setDoOutput(true); conn.setRequestProperty("Authorization","Bearer "+apiKey);
+            conn.setRequestProperty("Content-Type","application/json");
+            JSONObject body=new JSONObject(); body.put("model",model);
+            JSONArray messages=new JSONArray(); JSONObject msg=new JSONObject();
+            msg.put("role","user"); msg.put("content",question); messages.put(msg);
+            body.put("messages",messages); body.put("temperature",0.7); body.put("max_tokens",2048);
+            try(OutputStream os=conn.getOutputStream()){os.write(body.toString().getBytes("UTF-8"));}
+            int code=conn.getResponseCode();
+            InputStream stream=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();
+            BufferedReader reader=new BufferedReader(new InputStreamReader(stream,"UTF-8"));
+            StringBuilder data=new StringBuilder(); String line;
+            while((line=reader.readLine())!=null)data.append(line);
+            JSONObject json=new JSONObject(data.toString());
+            if(code<200||code>=300) return "API error "+code+": "+json.optJSONObject("error") ;
+            return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+        } catch(Exception e){return "Gagal menghubungi AI: "+e.getMessage();}
+        finally {if(conn!=null)conn.disconnect();}
+    }
+
+    @Override public int onStartCommand(Intent intent,int flags,int startId){if(panel==null)showPanel();return START_STICKY;}
+    @Override public void onDestroy(){if(panel!=null){try{wm.removeView(panel);}catch(Exception ignored){}panel=null;}super.onDestroy();}
+    @Override public IBinder onBind(Intent intent){return null;}
 }
