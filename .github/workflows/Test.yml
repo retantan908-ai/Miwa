@@ -71,6 +71,19 @@ jobs:
         run: gradle --no-daemon assembleSideloadRelease
 
 
+
+      - name: Package source project ZIP
+        run: |
+          zip -r FloatTools-source.zip . \
+            -x ".git/*" "*/build/*" ".gradle/*" "FloatTools-source.zip"
+
+      - name: Upload source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatTools-source-project
+          path: FloatTools-source.zip
+          if-no-files-found: error
+
       - name: Upload full-feature APK
         uses: actions/upload-artifact@v4
         with:
