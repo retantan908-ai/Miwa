@@ -367,16 +367,21 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildAssistive() {
-        add(label("Tombol sistem melalui Accessibility Service",16));
-        add(btn("Aktifkan izin aksesibilitas",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        add(btn("Kembali",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))message("Aktifkan aksesibilitas FloatTools dulu.");}));
-        add(btn("Beranda",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))message("Aktifkan aksesibilitas FloatTools dulu.");}));
-        add(btn("Aplikasi terbaru",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS))message("Aktifkan aksesibilitas FloatTools dulu.");}));
-        if(Build.VERSION.SDK_INT>=24)add(btn("Layar terpisah",()->{
-            if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN))message("Fitur split screen tidak tersedia pada perangkat ini.");
-        }));
-        add(btn("Panel notifikasi",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)));
-        add(btn("Panel pengaturan cepat",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)));
+        add(label("Tombol bantuan perangkat",16));
+        if (getResources().getBoolean(R.bool.has_accessibility_service)) {
+            add(label("Accessibility hanya dipakai saat kamu menekan tombol navigasi atau memulai auto-clicker. FloatTools tidak membaca isi jendela aplikasi.",13));
+            add(btn("Aktifkan izin aksesibilitas",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+            add(btn("Kembali",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            add(btn("Beranda",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            add(btn("Aplikasi terbaru",()->{if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS))message("Aktifkan aksesibilitas FloatTools dulu.");}));
+            if(Build.VERSION.SDK_INT>=24)add(btn("Layar terpisah",()->{
+                if(!FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN))message("Fitur split screen tidak tersedia pada perangkat ini.");
+            }));
+            add(btn("Panel notifikasi",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)));
+            add(btn("Panel pengaturan cepat",()->FloatToolsAccessibilityService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)));
+        } else {
+            add(label("Navigasi Back/Home, panel sistem, dan auto-clicker dinonaktifkan pada APK instalasi langsung. Fitur ini memerlukan Accessibility Service dan tersedia pada varian lengkap.",13));
+        }
         add(btn("Aktifkan izin kamera untuk senter",()->requestPermissions(new String[]{android.Manifest.permission.CAMERA},818)));
         add(btn("Senter ON / OFF",()->toggleTorch()));
     }
@@ -400,7 +405,12 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildAutoClicker() {
-        add(label("Auto Clicker (perlu Accessibility Service)",16));
+        add(label("Auto Clicker",16));
+        if (!getResources().getBoolean(R.bool.has_accessibility_service)) {
+            add(label("Fitur ini dinonaktifkan pada APK instalasi langsung karena memerlukan Accessibility Service. Gunakan hanya pada varian lengkap yang ditinjau dan didistribusikan sesuai kebijakan Google.",13));
+            return;
+        }
+        add(label("Klik hanya dijalankan setelah kamu menekan Mulai dan dapat dihentikan kapan saja.",13));
         EditText x=input("Koordinat X (contoh 540)");x.setInputType(2);add(x);
         EditText y=input("Koordinat Y (contoh 960)");y.setInputType(2);add(y);
         EditText delay=input("Jeda antar klik dalam ms (minimal 120)");delay.setInputType(2);delay.setText("500");add(delay);
