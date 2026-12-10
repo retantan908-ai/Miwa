@@ -24,8 +24,8 @@ public class TranslationOverlayService extends Service {
     private int baseX,baseY;
 
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
-    private GradientDrawable bg(){GradientDrawable d=new GradientDrawable();d.setColor(0xF51A202B);d.setCornerRadius(dp(18));d.setStroke(dp(1),0x88FFFFFF);return d;}
-    private TextView txt(String s,int size,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(size);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private GradientDrawable bg(){GradientDrawable d=new GradientDrawable();d.setColor(0xCCEFF5FB);d.setCornerRadius(dp(18));d.setStroke(dp(1),0x88FFFFFF);return d;}
+    private TextView txt(String s,int size,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextColor(0xFF293B50);t.setTextSize(size);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
 
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         String value=intent==null?"":intent.getStringExtra("overlay_text");
@@ -34,7 +34,7 @@ public class TranslationOverlayService extends Service {
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(12),dp(8),dp(12),dp(10));root.setBackground(bg());
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=txt("Terjemahan FloatTools",14,true);head.addView(title,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView close=txt("×",22,false);close.setGravity(Gravity.CENTER);head.addView(close,new LinearLayout.LayoutParams(dp(30),dp(34)));
+        TextView close=txt("×",22,false); close.setTextColor(0xFF293B50);close.setGravity(Gravity.CENTER);head.addView(close,new LinearLayout.LayoutParams(dp(30),dp(34)));
         root.addView(head);
         TextView result=txt(value,13,false);result.setPadding(dp(6),dp(5),dp(6),dp(5));
         ScrollView scroll=new ScrollView(this);scroll.addView(result);root.addView(scroll,new LinearLayout.LayoutParams(-1,dp(190)));

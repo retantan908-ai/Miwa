@@ -7,6 +7,9 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
@@ -24,6 +27,8 @@ import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import android.widget.Toast;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -121,7 +126,44 @@ public class ScreenCaptureService extends Service {
             try { recorder.reset(); recorder.release(); } catch (Exception ignored) {}
             recorder = null;
             if (captureDisplay != null && reader != null) { try { captureDisplay.setSurface(reader.getSurface()); } catch (Exception ignored) {} }
-            updateNotification("Rekaman disimpan: " + lastVideoPath);
+            String galleryMessage = copyVideoToGallery();
+            updateNotification(galleryMessage);
+        }
+    }
+
+    private String copyVideoToGallery() {
+        if (lastVideoPath == null || lastVideoPath.isEmpty()) return "Rekaman dihentikan.";
+        File source = new File(lastVideoPath);
+        if (!source.exists() || source.length() == 0) return "File rekaman tidak ditemukan.";
+        if (Build.VERSION.SDK_INT < 29) {
+            return "Rekaman disimpan di: " + lastVideoPath;
+        }
+        Uri uri = null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Video.Media.DISPLAY_NAME, source.getName());
+            values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FloatTools");
+            values.put(MediaStore.Video.Media.IS_PENDING, 1);
+            uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new Exception("Tidak dapat menambahkan video ke Galeri.");
+            try (FileInputStream in = new FileInputStream(source);
+                 OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new Exception("Tidak dapat membuka tujuan penyimpanan.");
+                byte[] buffer = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buffer)) >= 0) out.write(buffer, 0, n);
+                out.flush();
+            }
+            ContentValues ready = new ContentValues();
+            ready.put(MediaStore.Video.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, ready, null, null);
+            return "Video tersimpan di Galeri > Movies/FloatTools.";
+        } catch (Exception e) {
+            if (uri != null) {
+                try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+            }
+            return "Video tersimpan di folder aplikasi: " + lastVideoPath;
         }
     }
 

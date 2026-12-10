@@ -68,6 +68,8 @@ public class FeatureActivity extends Activity {
     private String feature = "";
     private ImageView imageView;
     private Bitmap currentBitmap;
+    private Bitmap originalBitmap;
+    private Runnable pendingCaptureAction;
     private MediaPlayer player;
     private boolean playerReady = false;
     private TextView status;
@@ -79,17 +81,23 @@ public class FeatureActivity extends Activity {
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
     private TextView label(String text, int size) {
-        TextView t = new TextView(this); t.setText(text); t.setTextColor(Color.WHITE); t.setTextSize(size);
+        TextView t = new TextView(this); t.setText(text); t.setTextColor(0xFF27384B); t.setTextSize(size);
         t.setPadding(dp(8), dp(8), dp(8), dp(8)); return t;
     }
     private Button btn(String text, Runnable action) {
         Button b = new Button(this); b.setText(text); b.setAllCaps(false);
+        b.setTextColor(0xFF26394D);
+        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable();
+        glass.setColor(0x99FFFFFF); glass.setCornerRadius(dp(18)); glass.setStroke(dp(1),0xBFFFFFFF);
+        b.setBackground(glass); b.setElevation(dp(2)); b.setMinHeight(dp(42));
         b.setOnClickListener(v -> action.run()); return b;
     }
     private EditText input(String hint) {
-        EditText e = new EditText(this); e.setSingleLine(false); e.setTextColor(Color.WHITE);
-        e.setHintTextColor(0xFF9CA3AF); e.setHint(hint); e.setPadding(dp(12),dp(8),dp(12),dp(8));
-        e.setBackgroundColor(0xFF273142); return e;
+        EditText e = new EditText(this); e.setSingleLine(false); e.setTextColor(0xFF27384B);
+        e.setHintTextColor(0xFF75879A); e.setHint(hint); e.setPadding(dp(12),dp(8),dp(12),dp(8));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xBFFFFFFF); bg.setCornerRadius(dp(14)); bg.setStroke(dp(1),0xAFFFFFFF);
+        e.setBackground(bg); return e;
     }
     private void add(View v) { page.addView(v, new LinearLayout.LayoutParams(-1, -2)); }
     private void addGap() { View v=new View(this); page.addView(v,new LinearLayout.LayoutParams(1,dp(8))); }
@@ -136,10 +144,10 @@ public class FeatureActivity extends Activity {
         page.setPadding(dp(14),dp(12),dp(14),dp(24));
 
         android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
-        panelBg.setColor(0xFF111722);
+        panelBg.setColor(0xDDF2F7FC);
         float radius = dp(26);
         panelBg.setCornerRadii(new float[]{radius,radius,0,0,0,0,radius,radius});
-        panelBg.setStroke(dp(1),0x556F829B);
+        panelBg.setStroke(dp(1),0xFFFFFFFF);
         page.setBackground(panelBg);
 
         scroll.addView(page);
@@ -161,7 +169,7 @@ public class FeatureActivity extends Activity {
         add(header);
 
         status = label("Siap",12);
-        status.setTextColor(0xFF9BAAC0);
+        status.setTextColor(0xFF62788E);
         add(status);
         View line = new View(this);
         line.setBackgroundColor(0xFF364152);
@@ -212,9 +220,9 @@ public class FeatureActivity extends Activity {
         ResizeGrip() {
             super(FeatureActivity.this);
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(0xFF263243);
+            bg.setColor(0xBFFFFFFF);
             bg.setCornerRadius(dp(12));
-            bg.setStroke(dp(1),0x557B8BA2);
+            bg.setStroke(dp(1),0xFFFFFFFF);
             setBackground(bg);
         }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
@@ -236,44 +244,53 @@ public class FeatureActivity extends Activity {
         if (ScreenCaptureService.latestBitmap != null) { message("Berbagi layar sudah aktif."); return; }
         startActivityForResult(new Intent(this,ScreenCapturePermissionActivity.class),REQ_CAPTURE);
     }
-    private void onCaptureReady(Runnable action) {
-        handler.postDelayed(() -> {
-            if (ScreenCaptureService.latestBitmap == null) message("Belum ada gambar layar. Coba lagi setelah tampilan berubah.");
-            else action.run();
-        }, 1200);
+
+    private void captureThen(Runnable action) {
+        Bitmap current = ScreenCaptureService.latestBitmap;
+        if (current != null) { action.run(); return; }
+        pendingCaptureAction = action;
+        startActivityForResult(new Intent(this,ScreenCapturePermissionActivity.class),REQ_CAPTURE);
+    }
+
+    private void waitForFirstFrame(int attempt) {
+        if (pendingCaptureAction == null) return;
+        if (ScreenCaptureService.latestBitmap != null) {
+            Runnable action = pendingCaptureAction;
+            pendingCaptureAction = null;
+            action.run();
+            return;
+        }
+        if (attempt >= 25) {
+            pendingCaptureAction = null;
+            message("Izin layar aktif, tetapi gambar pertama belum diterima. Coba lagi.");
+            return;
+        }
+        handler.postDelayed(() -> waitForFirstFrame(attempt+1),200);
     }
 
     private void buildTranslate() {
-        add(label("Terjemahkan teks di layar ke Bahasa Indonesia",16));
-        add(btn("Aktifkan berbagi layar",this::requestScreenShare));
-        add(btn("Tangkap layar dan terjemahkan",()->{
-            if(ScreenCaptureService.latestBitmap==null){requestScreenShare();return;}
-            runOcr(true,null);
-        }));
-        add(btn("Tampilkan teks layar (OCR)",()->{
-            if(ScreenCaptureService.latestBitmap==null){requestScreenShare();return;}
-            runOcr(false,null);
-        }));
-        add(label("Terjemahan memakai pengenalan teks di perangkat. Unduhan model bahasa mungkin diperlukan saat pertama kali.",12));
+        add(label("Terjemahkan isi layar ke Bahasa Indonesia",16));
+        add(label("Tekan tombol, izinkan berbagi layar pada dialog Android, lalu FloatTools membaca teks dari layar.",13));
+        add(btn("Tangkap dan terjemahkan layar",()->captureThen(()->runOcr(true,null))));
+        add(btn("Baca teks layar (OCR)",()->captureThen(()->runOcr(false,null))));
+        add(label("Bahasa dideteksi otomatis. Model terjemahan mungkin perlu diunduh saat pertama digunakan.",12));
     }
 
     private void buildCopy() {
-        add(label("Ambil teks yang terlihat di layar lalu salin.",16));
-        add(btn("Aktifkan berbagi layar",this::requestScreenShare));
-        add(btn("Pindai teks layar",()->{
-            if(ScreenCaptureService.latestBitmap==null){requestScreenShare();return;}
-            runOcr(false, text -> {
-                ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("FloatTools OCR",text));
-                message("Teks berhasil disalin.");
-            });
-        }));
+        add(label("Salin teks dari bagian layar yang terlihat.",16));
+        add(label("FloatTools memakai OCR pada gambar layar yang kamu izinkan.",13));
+        add(btn("Pindai layar dan salin teks",()->captureThen(()->runOcr(false,text -> {
+            ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("FloatTools OCR",text));
+            message("Teks berhasil disalin ke clipboard.");
+        }))));
+        add(btn("Pindai layar lalu terjemahkan",()->captureThen(()->runOcr(true,null))));
     }
 
     private interface TextCallback { void done(String value); }
     private void runOcr(boolean translate, TextCallback callback) {
         Bitmap bmp=ScreenCaptureService.latestBitmap;
-        if(bmp==null){message("Belum ada hasil berbagi layar.");return;}
+        if(bmp==null){message("Belum ada gambar layar.");return;}
         TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(bmp,0))
             .addOnSuccessListener(result -> {
@@ -286,11 +303,14 @@ public class FeatureActivity extends Activity {
             })
             .addOnFailureListener(e->{recognizer.close();message("OCR gagal: "+e.getMessage());});
     }
+
     private void translateText(String text) {
         LanguageIdentification.getClient().identifyLanguage(text)
             .addOnSuccessListener(source -> {
                 String sourceCode=TranslateLanguage.fromLanguageTag(source);
-                if(sourceCode==null || "und".equals(source)) { showTextResult("Teks layar",text+"\n\nBahasa tidak dikenali untuk terjemahan otomatis."); return; }
+                if(sourceCode==null || "und".equals(source)) {
+                    showTextResult("Teks layar",text+"\n\nBahasa tidak dikenali untuk terjemahan otomatis."); return;
+                }
                 if(TranslateLanguage.INDONESIAN.equals(sourceCode)){showTextResult("Hasil",text);return;}
                 TranslatorOptions options=new TranslatorOptions.Builder()
                     .setSourceLanguage(sourceCode).setTargetLanguage(TranslateLanguage.INDONESIAN).build();
@@ -299,88 +319,130 @@ public class FeatureActivity extends Activity {
                     .addOnSuccessListener(v -> translator.translate(text)
                         .addOnSuccessListener(translated->{translator.close();showTextResult("Terjemahan Indonesia",translated);})
                         .addOnFailureListener(e->{translator.close();message("Terjemahan gagal: "+e.getMessage());}))
-                    .addOnFailureListener(e->{translator.close();message("Gagal mengunduh model bahasa: "+e.getMessage());});
+                    .addOnFailureListener(e->{translator.close();message("Model bahasa gagal diunduh: "+e.getMessage());});
             })
             .addOnFailureListener(e->message("Deteksi bahasa gagal: "+e.getMessage()));
     }
+
     private void showTextResult(String title,String body) {
         if ("Terjemahan Indonesia".equals(title)) {
             Intent overlay=new Intent(this,TranslationOverlayService.class);
             overlay.putExtra("overlay_text",body);
             startService(overlay);
         }
-        page.removeAllViews(); add(label(title,18));
-        EditText text=input("Hasil"); text.setText(body); text.setMinLines(8); add(text);
+        page.removeAllViews();
+        add(label(title,18));
+        EditText result=input("Hasil teks");
+        result.setText(body); result.setMinLines(8); add(result);
         add(btn("Salin hasil",()->{
-            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(title,text.getText().toString()));
+            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(title,result.getText().toString()));
             message("Disalin.");
         }));
-        add(btn("Kembali",()->{finish();}));
+        add(btn("Tutup hasil",this::finish));
     }
 
     private void buildBrowser() {
-        add(label("Pencarian Google di dalam FloatTools",16));
-        EditText query=input("Cari di Google..."); add(query);
-        WebView web=new WebView(this); web.getSettings().setJavaScriptEnabled(true);
+        add(label("Browser mengambang",16));
+        EditText query=input("Ketik alamat situs atau pencarian Google");
+        add(query);
+        WebView web=new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
-        add(btn("Cari",()->{
+        add(btn("Cari di Google",()->{
             String q=query.getText().toString().trim();
-            if(q.isEmpty())return;
-            web.loadUrl("https://www.google.com/search?q="+Uri.encode(q));
+            if(!q.isEmpty()) web.loadUrl("https://www.google.com/search?q="+Uri.encode(q));
         }));
-        add(btn("Buka situs melalui alamat",()->{
+        add(btn("Buka alamat situs",()->{
             String q=query.getText().toString().trim();
-            if(q.isEmpty())return;
+            if(q.isEmpty()) return;
             String url=q.startsWith("http://")||q.startsWith("https://")?q:"https://"+q;
             web.loadUrl(url);
         }));
-        page.addView(web,new LinearLayout.LayoutParams(-1,dp(520)));
-        add(btn("Aktifkan berbagi layar",this::requestScreenShare));
-        EditText cx=input("Crop X");cx.setInputType(2);add(cx);
-        EditText cy=input("Crop Y");cy.setInputType(2);add(cy);
-        EditText cw=input("Lebar crop");cw.setInputType(2);add(cw);
-        EditText ch=input("Tinggi crop");ch.setInputType(2);add(ch);
-        ImageView cropImage=new ImageView(this);cropImage.setAdjustViewBounds(true);
-        page.addView(cropImage,new LinearLayout.LayoutParams(-1,dp(220)));
-        add(btn("Crop area layar",()->{
-            Bitmap source=ScreenCaptureService.latestBitmap;
-            if(source==null){message("Aktifkan berbagi layar dulu.");return;}
-            try{
-                int x=Integer.parseInt(cx.getText().toString()),y=Integer.parseInt(cy.getText().toString());
-                int w=Integer.parseInt(cw.getText().toString()),h=Integer.parseInt(ch.getText().toString());
-                if(x<0||y<0||w<1||h<1||x+w>source.getWidth()||y+h>source.getHeight())throw new Exception();
-                currentBitmap=Bitmap.createBitmap(source,x,y,w,h);cropImage.setImageBitmap(currentBitmap);message("Area layar berhasil dipotong.");
-            }catch(Exception e){message("Koordinat crop tidak valid atau di luar layar.");}
+        page.addView(web,new LinearLayout.LayoutParams(-1,dp(390)));
+        add(btn("Ambil layar untuk crop visual",()->captureThen(()->showCropSelector())));
+    }
+
+    private void showCropSelector() {
+        page.removeAllViews();
+        add(label("Crop layar",18));
+        add(label("Seret jari pada gambar untuk memilih area, lalu tekan Crop.",13));
+        Bitmap source=ScreenCaptureService.latestBitmap;
+        if(source==null){message("Frame layar tidak tersedia.");return;}
+        ImageView preview=new ImageView(this);
+        preview.setImageBitmap(source);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        page.addView(preview,new LinearLayout.LayoutParams(-1,dp(420)));
+        final float[] points=new float[4];
+        final boolean[] hasStart={false};
+        preview.setOnTouchListener((v,e)->{
+            float scale=Math.min(v.getWidth()/(float)source.getWidth(),v.getHeight()/(float)source.getHeight());
+            float left=(v.getWidth()-source.getWidth()*scale)/2f;
+            float top=(v.getHeight()-source.getHeight()*scale)/2f;
+            float x=Math.max(0,Math.min(source.getWidth(),(e.getX()-left)/scale));
+            float y=Math.max(0,Math.min(source.getHeight(),(e.getY()-top)/scale));
+            if(e.getAction()==MotionEvent.ACTION_DOWN){points[0]=x;points[1]=y;hasStart[0]=true;return true;}
+            if(e.getAction()==MotionEvent.ACTION_UP && hasStart[0]){points[2]=x;points[3]=y;message("Area dipilih.");return true;}
+            return true;
+        });
+        ImageView resultView=new ImageView(this);
+        resultView.setAdjustViewBounds(true);
+        page.addView(resultView,new LinearLayout.LayoutParams(-1,dp(180)));
+        add(btn("Crop area yang dipilih",()->{
+            if(!hasStart[0]){message("Sentuh dan seret area pada gambar.");return;}
+            int x=(int)Math.min(points[0],points[2]),y=(int)Math.min(points[1],points[3]);
+            int w=(int)Math.abs(points[2]-points[0]),h=(int)Math.abs(points[3]-points[1]);
+            if(w<12||h<12){message("Area crop terlalu kecil.");return;}
+            currentBitmap=Bitmap.createBitmap(source,x,y,w,h);
+            originalBitmap=currentBitmap.copy(Bitmap.Config.ARGB_8888,true);
+            resultView.setImageBitmap(currentBitmap);
+            message("Crop selesai.");
         }));
-        add(btn("OCR hasil crop",()->{
-            if(currentBitmap==null){message("Crop layar terlebih dahulu.");return;}
+        add(btn("Baca teks dari crop",()->{
+            if(currentBitmap==null){message("Crop dulu.");return;}
             TextRecognizer r=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-            r.process(InputImage.fromBitmap(currentBitmap,0)).addOnSuccessListener(v->{r.close();showTextResult("Teks crop",v.getText());})
+            r.process(InputImage.fromBitmap(currentBitmap,0))
+                .addOnSuccessListener(v->{r.close();showTextResult("Teks crop",v.getText());})
                 .addOnFailureListener(e->{r.close();message("OCR gagal.");});
         }));
+        add(btn("Simpan crop",()->{if(currentBitmap!=null)saveImage(currentBitmap,"FloatTools_Crop");}));
     }
 
     private void buildCalculator() {
         add(label("Kalkulator",18));
-        EditText expr=input("Contoh: (12 + 5) * 3 / 2"); add(expr);
-        TextView result=label("Hasil: ",20); result.setTextColor(0xFF8DE1B3); add(result);
-        add(btn("Hitung",()->{
-            try { result.setText("Hasil: "+new MathParser(expr.getText().toString()).parse()); }
-            catch(Exception e){result.setText("Periksa kembali perhitungannya.");}
-        }));
-        String[] keys={"7","8","9","÷","4","5","6","×","1","2","3","−","0",".","(",")","+","=","C"};
+        EditText expr=input("Masukkan angka atau gunakan tombol");
+        expr.setSingleLine(true);
+        expr.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        expr.setTextSize(22);
+        add(expr);
+        TextView result=label("0",28);
+        result.setTextColor(0xFF176A56);
+        add(result);
+        String[] keys={"7","8","9","÷","4","5","6","×","1","2","3","−","0",".","(",")","+","=","C","⌫"};
         for(int i=0;i<keys.length;i+=4){
             LinearLayout row=new LinearLayout(this);
+            row.setGravity(Gravity.CENTER);
             for(int j=i;j<Math.min(i+4,keys.length);j++){
-                String k=keys[j]; Button b=btn(k,()->{
-                    if("C".equals(k))expr.setText("");
-                    else if("=".equals(k)){try{result.setText("Hasil: "+new MathParser(expr.getText().toString()).parse());}catch(Exception ex){result.setText("Ekspresi tidak valid.");}}
-                    else expr.append("÷".equals(k)?"/":"×".equals(k)?"*":"−".equals(k)?"-":k);
+                String key=keys[j];
+                Button b=btn(key,()->{
+                    if("C".equals(key)){expr.setText("");result.setText("0");}
+                    else if("⌫".equals(key)){
+                        int n=expr.length(); if(n>0)expr.getText().delete(n-1,n);
+                    } else if("=".equals(key)){
+                        try{double value=new MathParser(expr.getText().toString()).parse();result.setText(String.valueOf(value));}
+                        catch(Exception e){result.setText("Ekspresi tidak valid");}
+                    } else {
+                        expr.append("÷".equals(key)?"/":"×".equals(key)?"*":"−".equals(key)?"-":key);
+                    }
                 });
-                row.addView(b,new LinearLayout.LayoutParams(0,dp(50),1));
+                row.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
             }
             add(row);
         }
+        add(btn("Salin hasil",()->{
+            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Hasil kalkulator",result.getText()));
+            message("Hasil disalin.");
+        }));
     }
 
     private static class MathParser {
@@ -393,35 +455,203 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildNotes() {
-        add(label("Catatan tersimpan di perangkat ini",16));
+        add(label("Catatan lokal",16));
         SharedPreferences prefs=getSharedPreferences("floattools_notes",MODE_PRIVATE);
-        EditText note=input("Tulis catatan..."); note.setMinLines(12); note.setText(prefs.getString("body","")); add(note);
-        add(btn("Simpan catatan",()->{prefs.edit().putString("body",note.getText().toString()).apply();message("Catatan tersimpan.");}));
-        add(btn("Hapus catatan",()->{note.setText("");prefs.edit().remove("body").apply();}));
+        EditText note=input("Tulis catatan di sini...");
+        note.setMinLines(10);
+        note.setText(prefs.getString("body",""));
+        add(note);
+        TextView saved=label("Disimpan otomatis saat kamu mengetik.",12);
+        saved.setTextColor(0xFF60788F);
+        add(saved);
+        note.addTextChangedListener(new android.text.TextWatcher(){
+            private Runnable saveTask;
+            @Override public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+            @Override public void onTextChanged(CharSequence s,int st,int before,int count){
+                if(saveTask!=null)handler.removeCallbacks(saveTask);
+                String value=s.toString();
+                saveTask=()->prefs.edit().putString("body",value).apply();
+                handler.postDelayed(saveTask,350);
+            }
+            @Override public void afterTextChanged(android.text.Editable e){}
+        });
+        add(btn("Simpan sekarang",()->{prefs.edit().putString("body",note.getText().toString()).apply();message("Catatan tersimpan.");}));
+        add(btn("Salin catatan",()->{
+            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Catatan",note.getText().toString()));
+            message("Catatan disalin.");
+        }));
+        add(btn("Hapus catatan",()->{note.setText("");prefs.edit().remove("body").apply();message("Catatan dihapus.");}));
     }
 
     private void buildMusic() {
-        add(label("Pemutar musik dari file di perangkat",16));
-        add(btn("Pilih file musik",()->pick("audio/*")));
-        add(btn("Putar",()->{if(player!=null&&playerReady)player.start();else message("Pilih file musik dulu atau tunggu persiapan selesai.");}));
+        add(label("Pemutar musik dari file perangkat",16));
+        add(label("Pilih audio lewat pemilih file Android.",12));
+        add(btn("Pilih lagu / audio",()->pick("audio/*")));
+        add(btn("Putar",()->{
+            if(player!=null&&playerReady){player.start();message("Musik diputar.");}
+            else message("Pilih file musik dulu dan tunggu hingga siap.");
+        }));
         add(btn("Jeda",()->{if(player!=null&&player.isPlaying())player.pause();}));
-        add(btn("Berhenti",()->{if(player!=null){player.stop();player.release();player=null;}}));
+        add(btn("Lanjutkan",()->{if(player!=null&&playerReady&&!player.isPlaying())player.start();}));
+        add(btn("Berhenti",()->{
+            if(player!=null){try{player.stop();player.release();}catch(Exception ignored){}player=null;playerReady=false;}
+            message("Pemutar dihentikan.");
+        }));
+        add(label("Saat file audio dipilih, pemutar akan menyiapkannya sebelum tombol Putar digunakan.",12));
     }
 
     private void buildGallery(boolean editor) {
-        add(label(editor?"Photo Editor sederhana":"Galeri di dalam FloatTools",16));
-        imageView=new ImageView(this); imageView.setAdjustViewBounds(true); imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        page.addView(imageView,new LinearLayout.LayoutParams(-1,dp(350)));
-        add(btn("Pilih foto dari perangkat",()->pick("image/*")));
         if(editor){
-            add(btn("Putar 90°",()->{
-                if(currentBitmap==null)return;
-                Matrix m=new Matrix();m.postRotate(90);
-                currentBitmap=Bitmap.createBitmap(currentBitmap,0,0,currentBitmap.getWidth(),currentBitmap.getHeight(),m,true);
-                imageView.setImageBitmap(currentBitmap);
+            add(label("Photo Editor",18));
+            imageView=new ImageView(this);
+            imageView.setAdjustViewBounds(true);
+            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            page.addView(imageView,new LinearLayout.LayoutParams(-1,dp(300)));
+            add(btn("Pilih foto",()->pick("image/*")));
+            add(btn("Putar 90°",()->transformPhoto(0)));
+            add(btn("Balik horizontal",()->transformPhoto(1)));
+            add(btn("Balik vertikal",()->transformPhoto(2)));
+            add(btn("Filter hitam-putih",()->applyPhotoFilter(1)));
+            add(btn("Filter sepia",()->applyPhotoFilter(2)));
+            add(btn("Crop tengah",()->cropPhotoCenter()));
+            add(btn("Reset ke foto asli",()->{
+                if(originalBitmap!=null){currentBitmap=originalBitmap.copy(Bitmap.Config.ARGB_8888,true);imageView.setImageBitmap(currentBitmap);}
             }));
-            add(btn("Simpan hasil edit",()->{if(currentBitmap!=null)saveImage(currentBitmap,"FloatTools_Edit");}));
+            add(btn("Simpan hasil edit",()->{if(currentBitmap!=null)saveImage(currentBitmap,"FloatTools_Edit");else message("Pilih foto dulu.");}));
+            return;
         }
+        add(label("Galeri perangkat",18));
+        add(label("Izinkan akses foto untuk menampilkan thumbnail dalam panel ini.",12));
+        galleryGrid = new LinearLayout(this);
+        galleryGrid.setOrientation(LinearLayout.VERTICAL);
+        add(galleryGrid);
+        loadGallery();
+        add(btn("Pilih foto lewat pemilih Android",()->pick("image/*")));
+    }
+
+    private LinearLayout galleryGrid;
+
+    private void loadGallery() {
+        if(Build.VERSION.SDK_INT>=34) {
+            boolean full=checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)==android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean selected=checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")==android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if(!full&&!selected){requestPermissions(new String[]{android.Manifest.permission.READ_MEDIA_IMAGES,"android.permission.READ_MEDIA_VISUAL_USER_SELECTED"},912);return;}
+        } else if(Build.VERSION.SDK_INT>=33) {
+            if(checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{android.Manifest.permission.READ_MEDIA_IMAGES},912);return;
+            }
+        } else if(Build.VERSION.SDK_INT>=23) {
+            if(checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},912);return;
+            }
+        }
+        if(galleryGrid==null)return;
+        galleryGrid.removeAllViews();
+        android.database.Cursor cursor=null;
+        try{
+            String[] projection={MediaStore.Images.Media._ID};
+            cursor=getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,projection,null,null,MediaStore.Images.Media.DATE_ADDED+" DESC");
+            if(cursor==null||cursor.getCount()==0){galleryGrid.addView(label("Belum ada foto yang bisa ditampilkan.",13));return;}
+            LinearLayout row=null;int count=0;
+            int idCol=cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID);
+            while(cursor.moveToNext() && count<72){
+                long id=cursor.getLong(idCol);
+                Uri uri=Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,String.valueOf(id));
+                if(count%3==0){row=new LinearLayout(this);row.setGravity(Gravity.CENTER);galleryGrid.addView(row);}
+                ImageView thumb=new ImageView(this);
+                thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(104),1);
+                lp.setMargins(dp(3),dp(3),dp(3),dp(3));
+                row.addView(thumb,lp);
+                try{
+                    Bitmap b;
+                    if(Build.VERSION.SDK_INT>=29)b=getContentResolver().loadThumbnail(uri,new android.util.Size(180,180),null);
+                    else {
+                        android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+                        opts.inSampleSize=4;
+                        try(InputStream in=getContentResolver().openInputStream(uri)){b=BitmapFactory.decodeStream(in,null,opts);}
+                    }
+                    thumb.setImageBitmap(b);
+                }catch(Exception ignored){}
+                thumb.setOnClickListener(v->{
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        currentBitmap=BitmapFactory.decodeStream(in);
+                        if(currentBitmap!=null){originalBitmap=currentBitmap.copy(Bitmap.Config.ARGB_8888,true);showSelectedGalleryImage(uri);}
+                    }catch(Exception e){message("Foto tidak dapat dibuka.");}
+                });
+                count++;
+            }
+        }catch(Exception e){galleryGrid.addView(label("Galeri gagal dimuat: "+e.getMessage(),12));}
+        finally{if(cursor!=null)cursor.close();}
+    }
+
+    private void showSelectedGalleryImage(Uri uri) {
+        page.removeAllViews();
+        add(label("Foto dipilih",18));
+        ImageView preview=new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setImageBitmap(currentBitmap);
+        page.addView(preview,new LinearLayout.LayoutParams(-1,dp(420)));
+        add(btn("Sunting foto",()->{buildShell();buildGallery(true);imageView.setImageBitmap(currentBitmap);}));
+        add(btn("Bagikan foto",()->{
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("image/*");share.putExtra(Intent.EXTRA_STREAM,uri);
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(share,"Bagikan foto"));
+        }));
+        add(btn("Kembali ke galeri",()->{buildShell();buildGallery(false);}));
+    }
+
+    private void transformPhoto(int mode) {
+        if(currentBitmap==null){message("Pilih foto terlebih dahulu.");return;}
+        Matrix matrix=new Matrix();
+        if(mode==0)matrix.postRotate(90);
+        else if(mode==1){matrix.setScale(-1,1);matrix.postTranslate(currentBitmap.getWidth(),0);}
+        else {matrix.setScale(1,-1);matrix.postTranslate(0,currentBitmap.getHeight());}
+        currentBitmap=Bitmap.createBitmap(currentBitmap,0,0,currentBitmap.getWidth(),currentBitmap.getHeight(),matrix,true);
+        imageView.setImageBitmap(currentBitmap);
+    }
+
+    private void applyPhotoFilter(int mode) {
+        if(currentBitmap==null){message("Pilih foto terlebih dahulu.");return;}
+        android.graphics.ColorMatrix cm=new android.graphics.ColorMatrix();
+        if(mode==1)cm.setSaturation(0);
+        else cm.set(new float[]{
+            0.393f,0.769f,0.189f,0,0,
+            0.349f,0.686f,0.168f,0,0,
+            0.272f,0.534f,0.131f,0,0,
+            0,0,0,1,0
+        });
+        Bitmap out=Bitmap.createBitmap(currentBitmap.getWidth(),currentBitmap.getHeight(),Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas=new android.graphics.Canvas(out);
+        android.graphics.Paint paint=new android.graphics.Paint(3);
+        paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+        canvas.drawBitmap(currentBitmap,0,0,paint);
+        currentBitmap=out;
+        imageView.setImageBitmap(currentBitmap);
+    }
+
+    private void cropPhotoCenter() {
+        if(currentBitmap==null){message("Pilih foto terlebih dahulu.");return;}
+        int x=currentBitmap.getWidth()/10,y=currentBitmap.getHeight()/10;
+        int w=currentBitmap.getWidth()-2*x,h=currentBitmap.getHeight()-2*y;
+        currentBitmap=Bitmap.createBitmap(currentBitmap,x,y,w,h);
+        imageView.setImageBitmap(currentBitmap);
+    }
+
+    private void buildScreenshot() {
+        add(label("Screenshot layar Android",16));
+        add(label("Tangkapan layar meminta persetujuan dialog sistem.",12));
+        ImageView preview=new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        page.addView(preview,new LinearLayout.LayoutParams(-1,dp(280)));
+        add(btn("Ambil screenshot",()->captureThen(()->{
+            Bitmap b=ScreenCaptureService.latestBitmap;
+            if(b==null){message("Frame layar belum tersedia.");return;}
+            preview.setImageBitmap(b);
+            saveImage(b,"FloatTools_Screenshot");
+        })));
+        add(btn("Perbarui preview saja",()->captureThen(()->preview.setImageBitmap(ScreenCaptureService.latestBitmap))));
+        add(btn("Hentikan berbagi layar",()->stopService(new Intent(this,ScreenCaptureService.class))));
     }
 
     private void buildScreenshot() {
@@ -436,28 +666,33 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildDraw() {
-        add(label("Mode gambar overlay",16));
-        add(label("Catatan: lapisan gambar menerima sentuhan pada area layar ketika sedang aktif. Matikan mode gambar untuk kembali menyentuh aplikasi di bawahnya.",13));
-        add(btn("Mulai menggambar di layar",()->{
-            Intent i=new Intent(this,DrawOverlayService.class);
-            startService(i);
-            message("Lapisan gambar aktif. Kembali ke FloatTools untuk menghentikannya.");
+        add(label("Menggambar di atas aplikasi",16));
+        add(label("Mode gambar menangkap sentuhan saat menggambar. Pada toolbar, pilih Sentuh agar sentuhan bisa diteruskan ke aplikasi di bawahnya.",13));
+        add(btn("Mulai menggambar",()->{
+            startService(new Intent(this,DrawOverlayService.class));
+            message("Toolbar gambar muncul di atas layar.");
         }));
-        add(btn("Hentikan mode gambar",()->stopService(new Intent(this,DrawOverlayService.class))));
+        add(btn("Hentikan gambar",()->{
+            Intent stop=new Intent(this,DrawOverlayService.class);stop.setAction("STOP");startService(stop);
+        }));
     }
 
     private void buildScreenRecord() {
-        add(label("Perekam layar Android",16));
-        add(btn("Aktifkan berbagi layar",this::requestScreenShare));
-        add(btn("Mulai rekam layar",()->{
-            if(ScreenCaptureService.latestBitmap==null){requestScreenShare();return;}
-            Intent i=new Intent(this,ScreenCaptureService.class);i.setAction(ScreenCaptureService.ACTION_RECORD);startService(i);
-            message("Permintaan rekam dikirim.");
+        add(label("Perekam layar",16));
+        add(label("Setujui dialog berbagi layar Android. FloatTools mulai merekam setelah frame pertama siap.",13));
+        add(btn("Mulai merekam layar",()->captureThen(()->{
+            Intent i=new Intent(this,ScreenCaptureService.class);
+            i.setAction(ScreenCaptureService.ACTION_RECORD);
+            startService(i);
+            message("Permintaan perekaman dikirim. Lihat notifikasi untuk status.");
+        })));
+        add(btn("Hentikan dan simpan rekaman",()->{
+            Intent i=new Intent(this,ScreenCaptureService.class);
+            i.setAction(ScreenCaptureService.ACTION_STOP_RECORD);
+            startService(i);
+            message("Permintaan menghentikan rekaman dikirim.");
         }));
-        add(btn("Hentikan rekaman",()->{
-            Intent i=new Intent(this,ScreenCaptureService.class);i.setAction(ScreenCaptureService.ACTION_STOP_RECORD);startService(i);
-        }));
-        add(label("Video disimpan dalam folder Android/data/com.floattools.app/files/Movies/FloatTools.",12));
+        add(label("File disimpan di folder Android/data/com.floattools.app/files/Movies/FloatTools.",12));
     }
 
     private void buildAssistive() {
@@ -595,54 +830,92 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildDictionary() {
-        add(label("Kamus kata (pencarian definisi online)",16));
-        EditText word=input("Masukkan kata Bahasa Inggris");add(word);
-        TextView result=label("Definisi akan muncul di sini.",14);add(result);
+        add(label("Kamus Bahasa Indonesia dan Inggris",16));
+        EditText word=input("Masukkan kata yang dicari");
+        add(word);
+        TextView result=label("Arti kata akan muncul di sini.",14);
+        add(result);
         add(btn("Cari arti",()->{
             String q=word.getText().toString().trim();
             if(q.isEmpty())return;
-            result.setText("Mencari...");
+            result.setText("Mencari arti...");
             new Thread(()->{
                 String out=lookupWord(q);
                 handler.post(()->result.setText(out));
             }).start();
         }));
+        add(btn("Salin arti",()->{
+            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kamus",result.getText()));
+            message("Arti disalin.");
+        }));
     }
+
     private String lookupWord(String word) {
         HttpURLConnection c=null;
+        try{
+            String encoded=Uri.encode(word);
+            c=(HttpURLConnection)new URL("https://id.wiktionary.org/w/api.php?action=query&format=json&prop=extracts&explaintext=1&exintro=1&titles="+encoded).openConnection();
+            c.setConnectTimeout(10000);c.setReadTimeout(15000);
+            BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
+            StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);
+            JSONObject root=new JSONObject(b.toString()).getJSONObject("query").getJSONObject("pages");
+            java.util.Iterator<String> ids=root.keys();
+            while(ids.hasNext()){
+                JSONObject p=root.getJSONObject(ids.next());
+                String extract=p.optString("extract","");
+                if(!extract.isEmpty())return word+"\n\n"+extract;
+            }
+        }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+        c=null;
         try{
             c=(HttpURLConnection)new URL("https://api.dictionaryapi.dev/api/v2/entries/en/"+Uri.encode(word)).openConnection();
             c.setConnectTimeout(10000);c.setReadTimeout(15000);
             BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"));
             StringBuilder b=new StringBuilder();String line;while((line=r.readLine())!=null)b.append(line);
             JSONArray a=new JSONArray(b.toString());JSONObject entry=a.getJSONObject(0);
-            JSONArray meanings=entry.getJSONArray("meanings");StringBuilder out=new StringBuilder(word+"\n");
+            JSONArray meanings=entry.getJSONArray("meanings");StringBuilder out=new StringBuilder(word+" (English)\n");
             for(int i=0;i<meanings.length();i++){
                 JSONObject m=meanings.getJSONObject(i);out.append("\n").append(m.optString("partOfSpeech")).append(": ");
                 JSONArray defs=m.getJSONArray("definitions");
                 for(int j=0;j<Math.min(3,defs.length());j++)out.append("\n• ").append(defs.getJSONObject(j).optString("definition"));
             }
             return out.toString();
-        }catch(Exception e){return "Kata tidak ditemukan atau koneksi gagal.";}
+        }catch(Exception e){return "Arti tidak ditemukan. Coba ejaan lain atau periksa koneksi internet.";}
         finally{if(c!=null)c.disconnect();}
     }
 
     private void buildColorPicker() {
-        add(label("Pilih warna dari tangkapan layar menggunakan koordinat piksel.",16));
-        add(btn("Aktifkan berbagi layar",this::requestScreenShare));
-        EditText x=input("Posisi X (piksel)");x.setInputType(2);add(x);
-        EditText y=input("Posisi Y (piksel)");y.setInputType(2);add(y);
-        TextView color=label("HEX: belum dipilih",18);add(color);
-        add(btn("Ambil warna pada koordinat",()->{
-            Bitmap b=ScreenCaptureService.latestBitmap;if(b==null){message("Aktifkan berbagi layar dulu.");return;}
-            try{
-                int px=Integer.parseInt(x.getText().toString()),py=Integer.parseInt(y.getText().toString());
-                if(px<0||py<0||px>=b.getWidth()||py>=b.getHeight())throw new Exception();
-                int c=b.getPixel(px,py);String hex=String.format(Locale.US,"#%08X",c);color.setText("HEX: "+hex);
-                ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Color",hex));
-                message("Kode warna disalin.");
-            }catch(Exception e){message("Koordinat di luar ukuran layar atau tidak valid.");}
-        }));
+        add(label("Color Picker layar",16));
+        add(label("Ambil tampilan layar, lalu sentuh titik warna yang ingin diambil.",13));
+        ImageView preview=new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setAdjustViewBounds(true);
+        page.addView(preview,new LinearLayout.LayoutParams(-1,dp(420)));
+        TextView sample=label("Sentuh gambar untuk memilih warna.",14);
+        add(sample);
+        View swatch=new View(this);
+        android.graphics.drawable.GradientDrawable swatchBg=new android.graphics.drawable.GradientDrawable();
+        swatchBg.setColor(0xFFE1E8EF);swatchBg.setCornerRadius(dp(14));swatchBg.setStroke(dp(1),0xFFFFFFFF);
+        swatch.setBackground(swatchBg);
+        add(swatch);
+        add(btn("Ambil tampilan layar",()->captureThen(()->preview.setImageBitmap(ScreenCaptureService.latestBitmap))));
+        preview.setOnTouchListener((v,e)->{
+            if(e.getAction()!=MotionEvent.ACTION_UP)return true;
+            Bitmap b=ScreenCaptureService.latestBitmap;
+            if(b==null){message("Ambil tampilan layar terlebih dahulu.");return true;}
+            float scale=Math.min(v.getWidth()/(float)b.getWidth(),v.getHeight()/(float)b.getHeight());
+            float left=(v.getWidth()-b.getWidth()*scale)/2f;
+            float top=(v.getHeight()-b.getHeight()*scale)/2f;
+            int px=(int)((e.getX()-left)/scale),py=(int)((e.getY()-top)/scale);
+            if(px<0||py<0||px>=b.getWidth()||py>=b.getHeight())return true;
+            int color=b.getPixel(px,py);
+            String hex=String.format(Locale.US,"#%02X%02X%02X",Color.red(color),Color.green(color),Color.blue(color));
+            sample.setText(hex+"  ·  RGB "+Color.red(color)+", "+Color.green(color)+", "+Color.blue(color));
+            swatch.setBackgroundColor(color);
+            ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("FloatTools Color",hex));
+            message("Kode warna disalin.");
+            return true;
+        });
     }
 
     private void buildDocumentScan() {
@@ -660,7 +933,7 @@ public class FeatureActivity extends Activity {
     }
 
     private void buildApps() {
-        add(label("Daftar aplikasi yang terpasang. Android tidak mengizinkan APK lain berjalan sebagai jendela terpisah di dalam FloatTools; tombol Buka akan menjalankan aplikasi melalui sistem.",13));
+        add(label("Pilih aplikasi yang terpasang. FloatTools meminta Android membuka jendela kecil (freeform) bila perangkat dan aplikasi mendukungnya. Jika tidak, Android dapat membukanya layar penuh.",13));
         try{
             Intent query=new Intent(Intent.ACTION_MAIN,null);query.addCategory(Intent.CATEGORY_LAUNCHER);
             for(android.content.pm.ResolveInfo info:getPackageManager().queryIntentActivities(query,0)){
@@ -668,7 +941,17 @@ public class FeatureActivity extends Activity {
                 String pkg=info.activityInfo.packageName;
                 add(btn(name+"  ·  Buka",()->{
                     Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
-                    if(launch!=null)startActivity(launch);else message("Aplikasi tidak dapat dibuka.");
+                    if(launch!=null) {
+                        if(Build.VERSION.SDK_INT>=24) {
+                            android.app.ActivityOptions options=android.app.ActivityOptions.makeBasic();
+                            android.util.DisplayMetrics dm=new android.util.DisplayMetrics();
+                            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                            android.graphics.Rect bounds=new android.graphics.Rect(dm.widthPixels/5,dm.heightPixels/8,dm.widthPixels*4/5,dm.heightPixels*7/8);
+                            options.setLaunchBounds(bounds);
+                            try{startActivity(launch,options.toBundle());}
+                            catch(Exception ex){startActivity(launch);}
+                        } else startActivity(launch);
+                    } else message("Aplikasi tidak dapat dibuka.");
                 }));
             }
         }catch(Exception e){add(label("Daftar aplikasi tidak dapat dimuat.",13));}
@@ -682,12 +965,19 @@ public class FeatureActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==REQ_DOCUMENT_CAMERA && resultCode==RESULT_OK && data!=null){
             String path=data.getStringExtra("document_path");
-            try { currentBitmap=BitmapFactory.decodeFile(path); if(imageView!=null)imageView.setImageBitmap(currentBitmap); message("Foto dokumen siap dipindai."); }
+            try { currentBitmap=BitmapFactory.decodeFile(path); if(imageView!=null)imageView.setImageBitmap(currentBitmap);
+                originalBitmap=currentBitmap.copy(Bitmap.Config.ARGB_8888,true); message("Foto dokumen siap dipindai."); }
             catch(Exception e){message("Foto dokumen tidak dapat dibuka.");}
             return;
         }
         if(requestCode==REQ_CAPTURE && resultCode==RESULT_OK){
-            message("Berbagi layar aktif.");
+            message("Berbagi layar aktif. Menunggu gambar pertama...");
+            waitForFirstFrame(0);
+            return;
+        }
+        if(requestCode==REQ_CAPTURE && resultCode!=RESULT_OK){
+            pendingCaptureAction=null;
+            message("Izin tangkap layar dibatalkan.");
             return;
         }
         if(requestCode!=REQ_PICK||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
@@ -708,6 +998,16 @@ public class FeatureActivity extends Activity {
                 if(imageView!=null)imageView.setImageBitmap(currentBitmap);
             }
         }catch(Exception e){message("File tidak dapat dibuka: "+e.getMessage());}
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==912) {
+            boolean granted=false;
+            for(int result:grantResults) if(result==android.content.pm.PackageManager.PERMISSION_GRANTED) granted=true;
+            if(granted) loadGallery();
+            else message("Izin foto belum diberikan. Pakai tombol pemilih foto sebagai alternatif.");
+        }
     }
 
     private void saveImage(Bitmap bitmap,String base) {

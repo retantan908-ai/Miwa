@@ -77,10 +77,10 @@ public class FloatingPanelService extends Service {
 
     private GradientDrawable rightPanelShape() {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(0xF51A202B);
+        d.setColor(0xBFEAF2FA);
         float r = dp(28);
         d.setCornerRadii(new float[]{r,r,0,0,0,0,r,r});
-        d.setStroke(dp(1), 0x558A9AB0);
+        d.setStroke(dp(1), 0xBFFFFFFF);
         return d;
     }
 
@@ -97,11 +97,11 @@ public class FloatingPanelService extends Service {
         EditText e = new EditText(this);
         e.setSingleLine(false);
         e.setTextSize(14);
-        e.setTextColor(Color.WHITE);
-        e.setHintTextColor(0xFF9BA4B5);
+        e.setTextColor(0xFF263445);
+        e.setHintTextColor(0xFF78889A);
         e.setHint(hint);
         e.setPadding(dp(12),dp(8),dp(12),dp(8));
-        e.setBackground(shape(0xFF252C3A,12,0xFF414B5D));
+        e.setBackground(shape(0xBFFFFFFF,14,0x88FFFFFF));
         if (secret) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         return e;
     }
@@ -111,6 +111,9 @@ public class FloatingPanelService extends Service {
         b.setText(label);
         b.setTextSize(12);
         b.setAllCaps(false);
+        b.setTextColor(0xFF263445);
+        b.setBackground(shape(0x99FFFFFF,18,0xBFFFFFFF));
+        b.setElevation(dp(2));
         return b;
     }
 
@@ -151,7 +154,8 @@ public class FloatingPanelService extends Service {
     private void showEdgeHandle() {
         removePanel();
         EdgeHandleView handle = new EdgeHandleView();
-        handle.setBackground(shape(0xEF141B27,18,0x668B9BB3));
+        handle.setBackground(shape(0xBFFFFFFF,24,0xFFFFFFFF));
+        handle.setElevation(dp(8));
         handle.setOnTouchListener((v,event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_DOWN:
@@ -174,13 +178,13 @@ public class FloatingPanelService extends Service {
             }
             return false;
         });
-        params = baseParams(dp(28),dp(112),
+        params = baseParams(dp(48),dp(48),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
         params.gravity = Gravity.TOP | Gravity.RIGHT;
         params.x = 0;
-        params.y = Math.max(dp(80),(screenHeight()-dp(112))/2);
+        params.y = Math.max(dp(80),(screenHeight()-dp(48))/2);
         panel = handle;
         try { wm.addView(panel,params); } catch (Exception e) { stopSelf(); }
     }
@@ -194,9 +198,9 @@ public class FloatingPanelService extends Service {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("FloatTools",18,Color.WHITE,true);
+        TextView title = text("FloatTools",18,0xFF26394D,true);
         header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView collapse = text("›",34,0xFFE6EDF7,false);
+        TextView collapse = text("›",34,0xFF35495F,false);
         collapse.setGravity(Gravity.CENTER);
         header.addView(collapse,new LinearLayout.LayoutParams(dp(38),dp(48)));
         root.addView(header);
@@ -235,13 +239,14 @@ public class FloatingPanelService extends Service {
 
                 ImageView icon = new ImageView(this);
                 icon.setImageResource(iconFor(name));
-                icon.setColorFilter(0xFFE2EAF5);
+                icon.setColorFilter(0xFF38506A);
                 icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                 icon.setPadding(dp(11),dp(11),dp(11),dp(11));
-                icon.setBackground(shape(0xFF303B4B,15,0x335A6A80));
+                icon.setBackground(shape(0xBFFFFFFF,24,0xFFFFFFFF));
+                icon.setElevation(dp(2));
                 cell.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
 
-                TextView label = text(name,10,0xFFF1F4F8,true);
+                TextView label = text(name,10,0xFF27384B,true);
                 label.setGravity(Gravity.CENTER);
                 label.setMaxLines(2);
                 label.setPadding(0,dp(5),0,0);
@@ -340,6 +345,8 @@ public class FloatingPanelService extends Service {
         params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
             (focusable ? 0 : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
         wm.updateViewLayout(panel,params);
     }
 
@@ -352,21 +359,41 @@ public class FloatingPanelService extends Service {
         TextView back = text("‹",30,Color.WHITE,false);
         back.setGravity(Gravity.CENTER);
         head.addView(back,new LinearLayout.LayoutParams(dp(38),dp(42)));
-        TextView title = text("Ask AI · Groq",17,Color.WHITE,true);
+        TextView title = text("Ask AI · Groq",17,0xFF26394D,true);
         head.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
         TextView collapse = text("×",25,Color.WHITE,false);
         collapse.setGravity(Gravity.CENTER);
         head.addView(collapse,new LinearLayout.LayoutParams(dp(32),dp(42)));
         root.addView(head);
 
-        TextView hint = text("API key disimpan di perangkat.",12,0xFFB8C2D3,false);
+        TextView hint = text("API key disimpan di perangkat. Tempel lewat tombol di bawah.",12,0xFF607286,false);
         hint.setPadding(dp(5),dp(5),dp(5),dp(8));
         root.addView(hint);
 
         SharedPreferences prefs = getSharedPreferences(PREFS,MODE_PRIVATE);
         EditText key = edit("Groq API key (gsk_...)",true);
         key.setText(prefs.getString("api_key",""));
-        root.addView(key,new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout keyRow = new LinearLayout(this);
+        keyRow.setGravity(Gravity.CENTER_VERTICAL);
+        keyRow.addView(key,new LinearLayout.LayoutParams(0,dp(52),1));
+        Button pasteKey = button("Tempel");
+        keyRow.addView(pasteKey,new LinearLayout.LayoutParams(dp(76),dp(48)));
+        pasteKey.setOnClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence clip = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+                if (clip != null) { key.setText(clip.toString().trim()); key.setSelection(key.length()); }
+                else Toast.makeText(this,"Clipboard kosong.",Toast.LENGTH_SHORT).show();
+            } else Toast.makeText(this,"Salin API key terlebih dahulu.",Toast.LENGTH_SHORT).show();
+        });
+        root.addView(keyRow,new LinearLayout.LayoutParams(-1,dp(54)));
+        key.setOnFocusChangeListener((v,hasFocus) -> {
+            if (hasFocus) main.postDelayed(() -> {
+                android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(key,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            },120);
+        });
         EditText endpoint = edit("API endpoint",false);
         endpoint.setText(prefs.getString("endpoint","https://api.groq.com/openai/v1/chat/completions"));
         root.addView(endpoint,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -390,9 +417,9 @@ public class FloatingPanelService extends Service {
         Button send = button("Kirim ke AI");
         root.addView(send,new LinearLayout.LayoutParams(-1,dp(46)));
 
-        TextView answer = text("Jawaban AI akan muncul di sini.",13,Color.WHITE,false);
+        TextView answer = text("Jawaban AI akan muncul di sini.",13,0xFF263445,false);
         answer.setPadding(dp(10),dp(10),dp(10),dp(10));
-        answer.setBackground(shape(0xFF252C3A,12,0));
+        answer.setBackground(shape(0xAAFFFFFF,14,0x88FFFFFF));
         ScrollView resultScroll = new ScrollView(this);
         resultScroll.addView(answer);
         root.addView(resultScroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -439,14 +466,14 @@ public class FloatingPanelService extends Service {
         TextView back = text("‹",30,Color.WHITE,false);
         back.setGravity(Gravity.CENTER);
         head.addView(back,new LinearLayout.LayoutParams(dp(38),dp(44)));
-        TextView title = text("Pengaturan",17,Color.WHITE,true);
+        TextView title = text("Pengaturan",17,0xFF26394D,true);
         head.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
         TextView close = text("×",25,Color.WHITE,false);
         close.setGravity(Gravity.CENTER);
         head.addView(close,new LinearLayout.LayoutParams(dp(32),dp(44)));
         root.addView(head);
 
-        TextView note = text("Atur izin FloatTools dan koneksi AI dari panel ini.",13,0xFFBAC5D4,false);
+        TextView note = text("Atur izin FloatTools dan koneksi AI dari panel ini.",13,0xFF607286,false);
         note.setPadding(dp(6),dp(8),dp(6),dp(12));
         root.addView(note);
 
@@ -553,21 +580,21 @@ public class FloatingPanelService extends Service {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             float cx=getWidth()/2f, cy=getHeight()/2f;
-            paint.setColor(0xFFE8EEF7);
+            paint.setColor(0xFF35495F);
             paint.setStrokeWidth(dp(2.5f));
             paint.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(cx-dp(4),cy-dp(15),cx+dp(4),cy-dp(15),paint);
-            c.drawLine(cx-dp(4),cy, cx+dp(4),cy,paint);
-            c.drawLine(cx-dp(4),cy+dp(15),cx+dp(4),cy+dp(15),paint);
+            c.drawLine(cx-dp(8),cy-dp(5),cx+dp(8),cy-dp(5),paint);
+            c.drawLine(cx-dp(8),cy+dp(1),cx+dp(8),cy+dp(1),paint);
+            c.drawLine(cx-dp(8),cy+dp(7),cx+dp(8),cy+dp(7),paint);
         }
     }
 
     private final class ResizeGrip extends View {
         private final Paint paint = new Paint(3);
-        ResizeGrip() { super(FloatingPanelService.this); setBackground(shape(0xFF293545,12,0x557B8BA2)); }
+        ResizeGrip() { super(FloatingPanelService.this); setBackground(shape(0xBFFFFFFF,12,0xFFFFFFFF)); }
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
-            paint.setColor(0xFFD3DDEA);
+            paint.setColor(0xFF536A82);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(1.8f));
             paint.setStrokeCap(Paint.Cap.ROUND);

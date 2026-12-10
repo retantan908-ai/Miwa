@@ -70,6 +70,14 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.FLOATTOOLS_KEY_PASSWORD }}
         run: gradle --no-daemon assembleSideloadRelease
 
+
+      - name: Upload full-feature APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatTools-full-apk
+          path: app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
+
       - name: Upload sideload APK
         uses: actions/upload-artifact@v4
         with:
