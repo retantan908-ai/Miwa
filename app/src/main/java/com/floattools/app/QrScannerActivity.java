@@ -1,7 +1,7 @@
 package com.floattools.app;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -25,7 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class QrScannerActivity extends Activity {
+public class QrScannerActivity extends ComponentActivity {
     private static final int REQUEST_CAMERA = 811;
     private PreviewView previewView;
     private TextView result;

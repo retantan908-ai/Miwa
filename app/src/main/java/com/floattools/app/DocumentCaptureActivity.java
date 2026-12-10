@@ -1,7 +1,7 @@
 package com.floattools.app;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -21,7 +21,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
 import java.util.concurrent.Executor;
 
-public class DocumentCaptureActivity extends Activity {
+public class DocumentCaptureActivity extends ComponentActivity {
     private static final int REQUEST_CAMERA=812;
     private PreviewView preview;
     private ImageCapture imageCapture;
