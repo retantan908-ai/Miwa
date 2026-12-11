@@ -7,7 +7,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
 
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -17,6 +16,7 @@ import com.google.android.gms.common.api.ApiException;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
 
 public class MainActivity extends Activity {
@@ -28,21 +28,16 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        webView = new WebView(this);
-        webView.getSettings().setJavaScriptEnabled(true);
-        webView.getSettings().setDomStorageEnabled(true);
-        webView.addJavascriptInterface(new AnibuBridge(), "AnibuAuth");
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
-        setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
 
+        // Configure Firebase and the native Google Sign-In client before loading the page.
         try {
             if (FirebaseApp.initializeApp(this) != null) {
                 auth = FirebaseAuth.getInstance();
-                int clientIdRes = getResources().getIdentifier("default_web_client_id", "string", getPackageName());
+                int clientIdRes = getResources().getIdentifier(
+                    "default_web_client_id", "string", getPackageName());
                 if (clientIdRes != 0) {
-                    GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    GoogleSignInOptions options = new GoogleSignInOptions.Builder(
+                        GoogleSignInOptions.DEFAULT_SIGN_IN)
                         .requestIdToken(getString(clientIdRes))
                         .requestEmail()
                         .build();
@@ -53,13 +48,28 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             firebaseReady = false;
         }
+
+        webView = new WebView(this);
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.addJavascriptInterface(new AnibuBridge(), "AnibuAuth");
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                syncAuthState();
+            }
+        });
+        setContentView(webView);
+        webView.loadUrl("file:///android_asset/index.html");
     }
 
     private class AnibuBridge {
         @JavascriptInterface public void signInGoogle() {
             runOnUiThread(() -> {
-                if (!firebaseReady || googleClient == null) {
-                    sendToPage("onAuthError", "Firebase belum dikonfigurasi. Tambahkan google-services.json dari Firebase Console.");
+                if (!firebaseReady || googleClient == null || auth == null) {
+                    sendToPage("onAuthError",
+                        "Login Google belum aktif. Firebase belum dikonfigurasi oleh pemilik aplikasi.");
                     return;
                 }
                 startActivityForResult(googleClient.getSignInIntent(), RC_GOOGLE_SIGN_IN);
@@ -74,7 +84,26 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public boolean isConfigured() { return firebaseReady; }
+        @JavascriptInterface public boolean isConfigured() {
+            return firebaseReady;
+        }
+    }
+
+    private void syncAuthState() {
+        if (webView == null) return;
+        if (!firebaseReady || auth == null) {
+            sendToPage("onAuthError",
+                "Login Google perlu konfigurasi Firebase sebelum bisa digunakan.");
+            return;
+        }
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null) {
+            sendToPage("onSignedOut", "");
+        } else {
+            String name = user.getDisplayName() == null ? "" : user.getDisplayName();
+            String email = user.getEmail() == null ? "" : user.getEmail();
+            sendToPage("onSignedIn", name + "|" + email);
+        }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -85,28 +114,42 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
+            GoogleSignInAccount account = GoogleSignIn
+                .getSignedInAccountFromIntent(data).getResult(ApiException.class);
+            if (account == null || account.getIdToken() == null) {
+                sendToPage("onAuthError",
+                    "Token Google tidak tersedia. Periksa Web client ID dan SHA-1 Firebase.");
+                return;
+            }
             AuthCredential credential = GoogleAuthProvider.getCredential(account.getIdToken(), null);
             auth.signInWithCredential(credential).addOnCompleteListener(this, task -> {
                 if (task.isSuccessful() && task.getResult().getUser() != null) {
-                    String name = task.getResult().getUser().getDisplayName();
-                    String email = task.getResult().getUser().getEmail();
-                    String safeName = name == null ? "" : name.replace("\\", "\\\\").replace("\"", "\\\"");
-                    String safeEmail = email == null ? "" : email.replace("\\", "\\\\").replace("\"", "\\\"");
-                    sendToPage("onSignedIn", safeName + "|" + safeEmail);
+                    FirebaseUser user = task.getResult().getUser();
+                    String name = user.getDisplayName() == null ? "" : user.getDisplayName();
+                    String email = user.getEmail() == null ? "" : user.getEmail();
+                    sendToPage("onSignedIn", name + "|" + email);
                 } else {
-                    sendToPage("onAuthError", task.getException() == null ? "Autentikasi gagal." : task.getException().getMessage());
+                    String message = task.getException() == null
+                        ? "Autentikasi Firebase gagal."
+                        : task.getException().getMessage();
+                    sendToPage("onAuthError", message);
                 }
             });
         } catch (ApiException e) {
-            sendToPage("onAuthError", "Google Sign-In gagal: " + e.getStatusCode());
+            sendToPage("onAuthError", "Google Sign-In gagal. Kode: " + e.getStatusCode());
         }
     }
 
     private void sendToPage(String callback, String value) {
-        String safe = value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
-        if (webView != null) webView.post(() -> webView.evaluateJavascript(
-            "window." + callback + " && window." + callback + "('" + safe + "')", null));
+        String safe = value == null ? "" : value
+            .replace("\\", "\\\\")
+            .replace("'", "\\'")
+            .replace("\n", " ")
+            .replace("\r", " ");
+        if (webView != null) {
+            webView.post(() -> webView.evaluateJavascript(
+                "window." + callback + " && window." + callback + "('" + safe + "')", null));
+        }
     }
 
     @Override public void onBackPressed() {
