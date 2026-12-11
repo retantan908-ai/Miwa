@@ -6,14 +6,24 @@
 header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 28px}.logo{font-size:26px;font-weight:900;letter-spacing:1px}.logo span{color:var(--purple)}
 .glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);border-radius:22px}
 h1{font-size:29px;line-height:1.15;margin:10px 0}p{color:var(--muted);line-height:1.55}.login{padding:22px;margin:22px 0}.btn{border:0;border-radius:14px;padding:14px 16px;background:linear-gradient(110deg,#8b5cf6,#c084fc);color:white;font-weight:750;width:100%;font-size:15px}.google{background:#fff;color:#24202d;margin-top:10px}.section{margin:28px 0 12px;font-size:18px}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{padding:16px;min-height:104px}.tile b{display:block;margin-bottom:8px}.tile small{color:var(--muted)}nav{position:fixed;bottom:12px;left:14px;right:14px;padding:12px;display:flex;justify-content:space-around;background:rgba(29,20,46,.78);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(22px);color:#d8c9f8}nav span{font-size:12px;text-align:center}nav b{display:block;font-size:18px;margin-bottom:3px}
+#authStatus{font-size:12px;min-height:18px;margin-top:12px}#account{display:none;padding:12px;background:rgba(167,139,250,.12);border-radius:12px;margin-top:12px}
 </style></head><body>
 <header><div class="logo">ANI<span>BU</span></div><div>☾</div></header>
 <h1>Temukan dunia<br>anime favoritmu.</h1><p>Nonton, kumpulkan, dan bangun komunitas bersama.</p>
 <section class="glass login"><h2>Selamat datang di Anibu</h2><p>Masuk untuk menyimpan koleksi, bergabung dengan clan, dan mendapatkan Anicoin.</p>
-<button class="btn google" onclick="alert('Login Google belum aktif. Firebase Authentication dan OAuth perlu dikonfigurasi.')">Masuk dengan Google</button>
-<p style="font-size:11px">Tampilan login sudah tersedia. Autentikasi Google asli perlu konfigurasi Firebase milik pemilik aplikasi.</p></section>
+<button id="googleBtn" class="btn google" onclick="loginGoogle()">🌐　Masuk dengan Google</button>
+<div id="account"><b id="accountName"></b><div id="accountEmail" style="color:var(--muted);font-size:12px;margin:4px 0 10px"></div><button class="btn" onclick="logoutGoogle()">Keluar</button></div>
+<p id="authStatus" role="status">Menghubungkan layanan autentikasi…</p></section>
 <h2 class="section">Jelajahi Anibu</h2><div class="tiles">
 <div class="glass tile"><b>▶ Anime</b><small>Jelajahi judul dan episode</small></div><div class="glass tile"><b>♧ Koleksi</b><small>Simpan anime favorit</small></div>
 <div class="glass tile"><b>♛ Clan CRWN</b><small>Chat dan ranking clan</small></div><div class="glass tile"><b>✦ Creator Studio</b><small>Buat profil dan border</small></div>
 </div><nav><span><b>⌂</b>Home</span><span><b>⌕</b>Anime</span><span><b>♧</b>Koleksi</span><span><b>♛</b>Clan</span><span><b>◉</b>Profil</span></nav>
-</body></html>
+<script>
+const statusEl=document.getElementById('authStatus');
+function loginGoogle(){statusEl.textContent='Membuka login Google…';if(window.AnibuAuth){AnibuAuth.signInGoogle()}else{statusEl.textContent='Login hanya tersedia di aplikasi Anibu.'}}
+function logoutGoogle(){if(window.AnibuAuth)AnibuAuth.signOut()}
+window.onSignedIn=function(payload){const parts=String(payload||'').split('|');document.getElementById('accountName').textContent=parts[0]||'Akun Google';document.getElementById('accountEmail').textContent=parts[1]||'';document.getElementById('account').style.display='block';document.getElementById('googleBtn').style.display='none';statusEl.textContent='Berhasil masuk dengan Google.'}
+window.onSignedOut=function(){document.getElementById('account').style.display='none';document.getElementById('googleBtn').style.display='block';statusEl.textContent='Kamu sudah keluar.'}
+window.onAuthError=function(message){statusEl.textContent=message||'Login gagal. Coba lagi.'}
+window.addEventListener('load',()=>{if(window.AnibuAuth){statusEl.textContent=AnibuAuth.isConfigured()?'Siap untuk login Google.':'Firebase belum dikonfigurasi. Tambahkan file google-services.json.'}})
+</script></body></html>
