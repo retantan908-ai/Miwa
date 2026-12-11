@@ -1,4 +1,7 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+}
+
 android {
     namespace 'id.anibu.app'
     compileSdk 35
@@ -6,7 +9,19 @@ android {
         applicationId 'id.anibu.app'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
     }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+}
+
+// Keep the starter build working before the owner's Firebase file is added.
+// Once google-services.json is placed in app/, the real Firebase config is applied.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
 }
