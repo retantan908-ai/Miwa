@@ -40,12 +40,15 @@ public class MainActivity extends Activity {
         try {
             if (FirebaseApp.initializeApp(this) != null) {
                 auth = FirebaseAuth.getInstance();
-                GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                    .requestIdToken(getString(R.string.default_web_client_id))
-                    .requestEmail()
-                    .build();
-                googleClient = GoogleSignIn.getClient(this, options);
-                firebaseReady = true;
+                int clientIdRes = getResources().getIdentifier("default_web_client_id", "string", getPackageName());
+                if (clientIdRes != 0) {
+                    GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                        .requestIdToken(getString(clientIdRes))
+                        .requestEmail()
+                        .build();
+                    googleClient = GoogleSignIn.getClient(this, options);
+                    firebaseReady = true;
+                }
             }
         } catch (Exception ignored) {
             firebaseReady = false;
