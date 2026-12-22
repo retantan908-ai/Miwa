@@ -5,19 +5,33 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#39205b 0,transparent 42%),var(--bg);color:#fff;font:15px system-ui,sans-serif;min-height:100vh;padding:22px 18px 100px}
 header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 28px}.logo{font-size:26px;font-weight:900;letter-spacing:1px}.logo span{color:var(--purple)}
 .glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(18px);border-radius:22px}
-h1{font-size:29px;line-height:1.15;margin:10px 0}p{color:var(--muted);line-height:1.55}.login{padding:22px;margin:22px 0}.btn{border:0;border-radius:14px;padding:14px 16px;background:linear-gradient(110deg,#8b5cf6,#c084fc);color:white;font-weight:750;width:100%;font-size:15px}.google{background:#fff;color:#24202d;margin-top:10px}.section{margin:28px 0 12px;font-size:18px}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{padding:16px;min-height:104px}.tile b{display:block;margin-bottom:8px}.tile small{color:var(--muted)}nav{position:fixed;bottom:12px;left:14px;right:14px;padding:12px;display:flex;justify-content:space-around;background:rgba(29,20,46,.78);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(22px);color:#d8c9f8}nav span{font-size:12px;text-align:center}nav b{display:block;font-size:18px;margin-bottom:3px}
+h1{font-size:29px;line-height:1.15;margin:10px 0}p{color:var(--muted);line-height:1.55}.login{padding:22px;margin:22px 0}.btn{border:0;border-radius:14px;padding:13px 15px;background:linear-gradient(110deg,#8b5cf6,#c084fc);color:white;font-weight:750;font-size:14px}.btn:disabled{opacity:.5}.google{background:#fff;color:#24202d;margin-top:10px;width:100%}
+.section{margin:28px 0 12px;font-size:18px}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{padding:16px;min-height:104px}.tile b{display:block;margin-bottom:8px}.tile small{color:var(--muted)}
+nav{position:fixed;bottom:12px;left:14px;right:14px;padding:12px;display:flex;justify-content:space-around;background:rgba(29,20,46,.9);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(22px);color:#d8c9f8;z-index:5}nav span{font-size:12px;text-align:center}nav b{display:block;font-size:18px;margin-bottom:3px}
 #authStatus{font-size:12px;min-height:18px;margin-top:12px}#account{display:none;padding:12px;background:rgba(167,139,250,.12);border-radius:12px;margin-top:12px}
+#komik{padding:16px;margin-top:28px}.actions{display:flex;gap:8px;margin:12px 0}.actions .btn{flex:1}.searchrow{display:flex;gap:8px}.searchrow input{min-width:0;flex:1;background:#171126;color:white;border:1px solid var(--line);border-radius:12px;padding:12px}
+#komikStatus{font-size:12px;color:var(--muted);min-height:18px}.comiclist{display:grid;gap:9px;margin-top:12px}.comicitem{padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.035);text-align:left;color:white;width:100%}.comicitem b{display:block}.comicitem small{color:var(--muted)}.detailbox{margin-top:12px;padding:12px;border-radius:14px;background:rgba(167,139,250,.09);overflow-wrap:anywhere}.detailbox button{margin:5px 5px 0 0}.backbtn{background:#33264a}.hidden{display:none!important}
 </style></head><body>
 <header><div class="logo">ANI<span>BU</span></div><div>☾</div></header>
 <h1>Temukan dunia<br>anime favoritmu.</h1><p>Nonton, kumpulkan, dan bangun komunitas bersama.</p>
 <section class="glass login"><h2>Selamat datang di Anibu</h2><p>Masuk untuk menyimpan koleksi, bergabung dengan clan, dan mendapatkan Anicoin.</p>
-<button id="googleBtn" class="btn google" onclick="loginGoogle()">🌐　Masuk dengan Google</button>
+<button id="googleBtn" class="btn google" onclick="loginGoogle()">Masuk dengan Google</button>
 <div id="account"><b id="accountName"></b><div id="accountEmail" style="color:var(--muted);font-size:12px;margin:4px 0 10px"></div><button class="btn" onclick="logoutGoogle()">Keluar</button></div>
 <p id="authStatus" role="status">Menghubungkan layanan autentikasi…</p></section>
 <h2 class="section">Jelajahi Anibu</h2><div class="tiles">
 <div class="glass tile"><b>▶ Anime</b><small>Jelajahi judul dan episode</small></div><div class="glass tile"><b>♧ Koleksi</b><small>Simpan anime favorit</small></div>
 <div class="glass tile"><b>♛ Clan CRWN</b><small>Chat dan ranking clan</small></div><div class="glass tile"><b>✦ Creator Studio</b><small>Buat profil dan border</small></div>
-</div><nav><span><b>⌂</b>Home</span><span><b>⌕</b>Anime</span><span><b>♧</b>Koleksi</span><span><b>♛</b>Clan</span><span><b>◉</b>Profil</span></nav>
+</div>
+
+<section id="komik" class="glass">
+  <h2 style="margin:0">Komik</h2><p style="margin:6px 0 12px">Jelajahi katalog KomikUp melalui layanan API.</p>
+  <div class="searchrow"><input id="komikQuery" type="search" placeholder="Cari judul komik…"><button class="btn" onclick="searchKomik()">Cari</button></div>
+  <div class="actions"><button class="btn" onclick="loadKomik('newest')">Terbaru</button><button class="btn" onclick="loadKomik('popular')">Populer</button></div>
+  <div id="komikStatus" role="status">Memuat katalog…</div><div id="komikList" class="comiclist"></div>
+  <div id="komikDetail" class="detailbox hidden"></div>
+</section>
+<nav><span><b>⌂</b>Home</span><span><b>⌕</b>Anime</span><span><b>♧</b>Koleksi</span><span><b>♛</b>Clan</span><span><b>◉</b>Profil</span></nav>
+<script src="komikup-api.js"></script>
 <script>
 const statusEl=document.getElementById('authStatus');
 function loginGoogle(){statusEl.textContent='Membuka login Google…';if(window.AnibuAuth){AnibuAuth.signInGoogle()}else{statusEl.textContent='Login hanya tersedia di aplikasi Anibu.'}}
@@ -25,5 +39,57 @@ function logoutGoogle(){if(window.AnibuAuth)AnibuAuth.signOut()}
 window.onSignedIn=function(payload){const parts=String(payload||'').split('|');document.getElementById('accountName').textContent=parts[0]||'Akun Google';document.getElementById('accountEmail').textContent=parts[1]||'';document.getElementById('account').style.display='block';document.getElementById('googleBtn').style.display='none';statusEl.textContent='Berhasil masuk dengan Google.'}
 window.onSignedOut=function(){document.getElementById('account').style.display='none';document.getElementById('googleBtn').style.display='block';statusEl.textContent='Kamu sudah keluar.'}
 window.onAuthError=function(message){statusEl.textContent=message||'Login gagal. Coba lagi.'}
-window.addEventListener('load',()=>{if(window.AnibuAuth){statusEl.textContent=AnibuAuth.isConfigured()?'Siap untuk login Google.':'Firebase belum dikonfigurasi. Tambahkan file google-services.json.'}})
+window.addEventListener('load',()=>{if(window.AnibuAuth){statusEl.textContent=AnibuAuth.isConfigured()?'Siap untuk login Google.':'Firebase belum dikonfigurasi. Tambahkan file google-services.json.'};loadKomik('newest')});
+
+const komikStatus=document.getElementById('komikStatus');
+const komikList=document.getElementById('komikList');
+const komikDetail=document.getElementById('komikDetail');
+function collectItems(data, out, depth){
+  if(depth>5||data==null)return;
+  if(Array.isArray(data)){data.forEach(v=>collectItems(v,out,depth+1));return}
+  if(typeof data!=='object')return;
+  const title=data.title||data.name||data.judul||data.nama;
+  const slug=data.slug||data.href||data.url||data.id;
+  if(title&&slug)out.push({title:String(title),slug:String(slug),subtitle:data.chapter||data.latestChapter||data.type||''});
+  Object.keys(data).forEach(k=>{if(data[k]&&typeof data[k]==='object')collectItems(data[k],out,depth+1)});
+}
+function getItems(data){const found=[];collectItems(data,found,0);const seen=new Set();return found.filter(x=>{const k=x.slug+'|'+x.title;if(seen.has(k))return false;seen.add(k);return true}).slice(0,40)}
+function showItems(data){
+  komikList.replaceChildren();const items=getItems(data);
+  if(!items.length){komikStatus.textContent='Respons diterima, tetapi format daftar belum dikenali. Data mentah tersedia di detail debug.';const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.fontSize='11px';pre.textContent=JSON.stringify(data,null,2).slice(0,5000);komikList.append(pre);return}
+  komikStatus.textContent=items.length+' hasil ditemukan.';
+  items.forEach(item=>{const b=document.createElement('button');b.className='comicitem';const title=document.createElement('b');title.textContent=item.title;b.append(title);if(item.subtitle){const small=document.createElement('small');small.textContent=item.subtitle;b.append(small)}b.onclick=()=>openKomik(item.slug,item.title);komikList.append(b)});
+}
+async function loadKomik(kind){
+  komikStatus.textContent='Mengambil data…';komikList.replaceChildren();komikDetail.classList.add('hidden');
+  try{const data=kind==='popular'?await KomikUpAPI.popular():await KomikUpAPI.newest(1);showItems(data)}
+  catch(e){komikStatus.textContent='Gagal memuat katalog: '+e.message+'. Periksa koneksi atau ketersediaan API.'}
+}
+async function searchKomik(){
+  const q=document.getElementById('komikQuery').value.trim();if(!q)return;
+  komikStatus.textContent='Mencari "'+q+'"…';komikList.replaceChildren();komikDetail.classList.add('hidden');
+  try{showItems(await KomikUpAPI.search(q))}
+  catch(e){komikStatus.textContent='Pencarian gagal: '+e.message}
+}
+async function openKomik(slug,title){
+  komikDetail.classList.remove('hidden');komikDetail.textContent='Memuat detail '+title+'…';
+  try{
+    const results=await Promise.allSettled([KomikUpAPI.detail(slug),KomikUpAPI.chapters(slug)]);
+    const detail=results[0].status==='fulfilled'?results[0].value:null;
+    const chapterData=results[1].status==='fulfilled'?results[1].value:null;
+    komikDetail.replaceChildren();const h=document.createElement('b');h.textContent=title;komikDetail.append(h);
+    const p=document.createElement('p');p.textContent=detail?'Detail komik berhasil dimuat.':'Detail komik belum tersedia.';komikDetail.append(p);
+    const chapters=getItems(chapterData);
+    if(chapters.length){const label=document.createElement('div');label.textContent='Daftar chapter';komikDetail.append(label);chapters.forEach(ch=>{const b=document.createElement('button');b.className='btn backbtn';b.textContent=ch.title;b.onclick=()=>openChapter(ch.slug,ch.title);komikDetail.append(b)})}
+    else if(chapterData){const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.fontSize='11px';pre.textContent='Data chapter: '+JSON.stringify(chapterData,null,2).slice(0,3000);komikDetail.append(pre)}
+    if(!detail&&!chapterData)throw new Error('Endpoint detail dan chapter tidak berhasil.');
+  }catch(e){komikDetail.textContent='Tidak dapat membuka detail: '+e.message}
+}
+async function openChapter(slug,title){
+  komikDetail.replaceChildren();const label=document.createElement('b');label.textContent=title;komikDetail.append(label);
+  const status=document.createElement('p');status.textContent='Memuat isi chapter…';komikDetail.append(status);
+  try{const data=await KomikUpAPI.chapter(slug);status.textContent='Isi chapter berhasil diterima. Struktur respons:';const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.style.fontSize='11px';pre.textContent=JSON.stringify(data,null,2).slice(0,6000);komikDetail.append(pre)}
+  catch(e){status.textContent='Gagal memuat chapter: '+e.message}
+}
+document.getElementById('komikQuery').addEventListener('keydown',e=>{if(e.key==='Enter')searchKomik()});
 </script></body></html>
